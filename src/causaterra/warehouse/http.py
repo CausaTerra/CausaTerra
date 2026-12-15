@@ -57,6 +57,18 @@ def get_with_headers(url: str, *, timeout: float = 60, headers: dict[str, str] |
         return resp.read(), {k.lower(): v for k, v in resp.headers.items()}
 
 
+def post_form(url: str, fields: dict[str, str], *, timeout: float = 30, headers: dict[str, str] | None = None) -> Any:
+    """POST `application/x-www-form-urlencoded` (e.g. an OAuth2 password login) and parse the JSON answer."""
+    req = urllib.request.Request(
+        url,
+        data=urllib.parse.urlencode(fields).encode("utf-8"),
+        headers={"User-Agent": user_agent(), "Content-Type": "application/x-www-form-urlencoded", **(headers or {})},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
 def post_json(
     url: str, payload: Any, *, timeout: float = 30, headers: dict[str, str] | None = None
 ) -> Any:
@@ -85,4 +97,4 @@ def download(url: str, dest: Path, *, min_bytes: int = 1, refresh: bool = False,
     return dest
 
 
-__all__ = ["download", "get_bytes", "get_json", "get_with_headers", "post_json", "user_agent"]
+__all__ = ["download", "get_bytes", "get_json", "get_with_headers", "post_form", "post_json", "user_agent"]
