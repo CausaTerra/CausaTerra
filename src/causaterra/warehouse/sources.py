@@ -105,6 +105,7 @@ def _load() -> None:
     import causaterra.warehouse.spine  # noqa: F401  (shared entity-spine sources)
     import causaterra.warehouse.wikidata  # noqa: F401
     import causaterra.warehouse.filings  # noqa: F401
+    import causaterra.warehouse.simfin  # noqa: F401
 
 
 def list_sources() -> list[str]:
