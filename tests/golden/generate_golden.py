@@ -5,6 +5,15 @@ The committed tables are the reference results; every later change must reproduc
 Never regenerate them to make a failing test pass. Regenerating requires a deliberate,
 documented decision that the reference results themselves should change.
 
+History:
+  2026-12-15  Reference tables replaced with the reference implementation's corrected output:
+              (1) the two-way FE estimator drops regressors that are linear combinations of
+              earlier ones (rank check), instead of letting the pseudo-inverse split their
+              coefficient; (2) the in-time placebo estimates only the fake DiD term, uses shifts
+              2 .. pre_window - 1, keeps the main sample, and adds firm-clustered SEs and a
+              restricted wild cluster bootstrap p-value. Affected: reference/{stacked_did,
+              psm_robustness, eb_robustness, heckman, placebo_loo}, reference_rich/placebo_loo.
+
 Cases:
   reference       quickstart panel (pre_window = 3)
   reference_rich  panel_reference_rich.csv (pre_window = 4); identifies ln_Assets, Big4 moderation,

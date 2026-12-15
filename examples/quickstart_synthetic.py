@@ -140,13 +140,14 @@ def main(
 
     if "stacked_did" in results.tables:
         t3 = results.tables["stacked_did"]
-        cmw_triple = t3[(t3["outcome"] == "CMW") & (t3["term"] == "Treat_x_Post_x_HighPhys")]
-        if not cmw_triple.empty:
-            row = cmw_triple.iloc[0]
-            print(
-                f"[Quickstart] CMW triple-difference coef={row['coef']:.4f}, "
-                f"se={row['se_twoway']:.4f}, p_wild_webb={row['p_wild_webb']:.4f}"
-            )
+        cmw = t3[t3["outcome"] == "CMW"].set_index("term")
+        for term, label in [("Treat_x_Post", "DiD"), ("Treat_x_Post_x_HighPhys", "triple-difference")]:
+            if term in cmw.index:  # a term collinear with the others is dropped, not reported
+                row = cmw.loc[term]
+                print(
+                    f"[Quickstart] CMW {label} coef={row['coef']:.4f}, "
+                    f"se={row['se_twoway']:.4f}, p_wild_webb={row['p_wild_webb']:.4f}"
+                )
 
     # 4. Export tables, figure, run_manifest.json, and replication_report.md
     exported_dir = results.export(out_dir, include_report=True)

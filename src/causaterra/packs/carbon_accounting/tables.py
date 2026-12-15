@@ -31,7 +31,7 @@ DEFAULTS: dict[str, Any] = {
     "coverage_counts": {"cmw_obs": "CMW", "spendshare_obs": "SpendShare_base", "car_obs": "CAR"},
     "balance_covariates": ["ln_Assets", "roa", "leverage"],
     "pretrend_leads": [-3, -2],
-    "placebo_shifts": [2, 3],
+    "placebo_shifts": None,  # 2 .. pre_window - 1
     "selection_col": "S3_disclosed_matched",
     "selection_outcomes": ["CMW", "Delta_S3"],
     "exposure": "CMW",
@@ -80,7 +80,7 @@ def entries(options: dict[str, Any] | None = None) -> list[dict[str, Any]]:
          "moderators": list(o["moderators"]), **lenient},
         {"name": "eb_balance", "table": "eb_robustness", "balance_table": "eb_balance",
          "outcomes": outcomes, "covariates": list(o["balance_covariates"]), **het, **lenient},
-        {"name": "placebo_loo", "table": "placebo_loo", "outcome": primary, "shifts": list(o["placebo_shifts"]),
+        {"name": "placebo_loo", "table": "placebo_loo", "outcome": primary, "shifts": None if o["placebo_shifts"] is None else list(o["placebo_shifts"]),
          "loo_col": "jurisdiction", "loo_max_boot": 199, **het, **lenient},
         {"name": "heckman", "table": "heckman", "outcomes": list(o["selection_outcomes"]),
          "selection_col": o["selection_col"], **het, **lenient},

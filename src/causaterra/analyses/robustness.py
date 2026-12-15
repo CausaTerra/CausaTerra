@@ -5,6 +5,7 @@ In-time placebo with leave-one-group-out, and Heckman two-step selection correct
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from causaterra import econometrics as ec
@@ -26,28 +27,58 @@ def placebo_loo(
     controls: list[str] | None = None,
     table: str = "placebo_loo",
 ) -> list[Table]:
-    """Fake mandate `shift` years early in the pre-period, then drop one `loo_col` group at a time."""
+    """
+    In-time placebo, then leave-one-group-out.
+
+    Placebo: within the pre-period, pretend the mandate started `shift` years before the
+    cohort year and estimate the fake DiD term Treat x Fake_Post. Shifts default to
+    2 .. pre_window - 1; a shift equal to the pre-window makes Fake_Post 1 for every
+    pre-period row, so the term is absorbed by the unit-cohort fixed effect and such shifts
+    are skipped. With `heterogeneity`, the sample keeps the main specification's rows
+    (non-missing heterogeneity). Each placebo row also reports firm-clustered SEs
+    (`se_firm`, `p_firm`, clustering on the secondary cluster) and, for the fake DiD term,
+    a restricted (null-imposed) Webb wild cluster bootstrap p-value (`p_wcr_webb`).
+
+    Leave-one-out: the main DiD re-estimated dropping one `loo_col` group at a time.
+    """
     st = ctx.stacked.copy()
     did_terms = add_did_terms(st, heterogeneity, heterogeneity_label)
     controls_present = ctx.present_controls(st, controls)
-    lab = heterogeneity_label or heterogeneity
     rows: list[dict] = []
     if outcome not in st.columns:
         return []
 
     pre_only = st[st["year"] < st["cohort_c"]].copy()
-    for shift in [2, 3] if shifts is None else shifts:
+    pre_window = int(-st["rel_time"].min()) if "rel_time" in st.columns and not st.empty else 0
+    if shifts is None:
+        shifts = list(range(2, pre_window))
+    unidentified = [s for s in shifts if s >= pre_window]
+    if unidentified:
+        print(f"[placebo_loo] Skipping shifts {unidentified}: not identified with a {pre_window}-year pre-window.")
+    x = ["Fake_Treat_x_Post"] + controls_present
+    sample_req = [outcome] + ([heterogeneity] if heterogeneity else [])
+    for shift in [s for s in shifts if s < pre_window]:
         pre_only["Fake_Post"] = (pre_only["year"] >= (pre_only["cohort_c"] - shift)).astype(int)
         pre_only["Fake_Treat_x_Post"] = pre_only["Treat"] * pre_only["Fake_Post"]
-        fake = ["Fake_Treat_x_Post"]
-        if heterogeneity:
-            pre_only[f"Fake_Post_x_{lab}"] = pre_only["Fake_Post"] * pre_only[heterogeneity]
-            pre_only["Fake_Triple"] = pre_only["Treat"] * pre_only["Fake_Post"] * pre_only[heterogeneity]
-            fake += [f"Fake_Post_x_{lab}", "Fake_Triple"]
-        res = ec.fit_twoway_fe_ols(pre_only, outcome, fake + controls_present, **ctx.fit_kwargs())
-        if res:
-            for term in res["terms"]:
-                rows.append({"spec": f"Placebo_m{shift}yr", "n_obs": res["n_obs"], "n_firms": res["n_firms"], **term})
+        sample = pre_only.dropna(subset=sample_req)
+        res = ec.fit_twoway_fe_ols(sample, outcome, x, **ctx.fit_kwargs())
+        if not res:
+            continue
+        firm_res = ec.fit_twoway_fe_ols(
+            sample, outcome, x,
+            cluster1_col=ctx.cluster2_col, cluster2_col=ctx.cluster2_col, bootstrap_col=ctx.bootstrap_col,
+            n_boot=0, seed=ctx.seed,
+        )
+        firm_se = {t["term"]: (t["se_twoway"], t["p_asym"]) for t in firm_res["terms"]} if firm_res else {}
+        wcr = ec.restricted_wild_cluster_bootstrap_p(
+            sample, outcome, x, "Fake_Treat_x_Post",
+            cluster_col=ctx.bootstrap_col, n_boot=ctx.n_boot, seed=ctx.seed,
+        )
+        for term in res["terms"]:
+            row = {"spec": f"Placebo_m{shift}yr", "n_obs": res["n_obs"], "n_firms": res["n_firms"], **term}
+            row["se_firm"], row["p_firm"] = firm_se.get(term["term"], (np.nan, np.nan))
+            row["p_wcr_webb"] = wcr["p_wcr_webb"] if (wcr and term["term"] == "Fake_Treat_x_Post") else np.nan
+            rows.append(row)
 
     keep_terms = set(loo_terms) if loo_terms is not None else {did_terms[0], did_terms[-1]}
     for group in sorted(st[loo_col].dropna().unique()):

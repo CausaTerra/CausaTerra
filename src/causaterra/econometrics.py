@@ -376,8 +376,17 @@ def fit_twoway_fe_ols(
     y = Z[:, 0]
     X = Z[:, 1:]
 
-    # Drop collinear zero-variance columns after FE absorption
-    keep_idx = [i for i in range(X.shape[1]) if np.std(X[:, i]) > 1e-10]
+    # Drop collinear columns after FE absorption: zero-variance columns first, then any column that is
+    # a linear combination of earlier kept columns (rank check). Without the rank check, np.linalg.pinv
+    # silently splits the coefficient of exactly duplicated regressors across them.
+    keep_idx: list[int] = []
+    for i in range(X.shape[1]):
+        if np.std(X[:, i]) <= 1e-10:
+            continue
+        cand = X[:, keep_idx + [i]]
+        scale = np.linalg.norm(cand, axis=0)
+        if np.linalg.matrix_rank(cand / scale, tol=1e-8) == len(keep_idx) + 1:
+            keep_idx.append(i)
     dropped = [x_cols[i] for i in range(X.shape[1]) if i not in keep_idx]
     if dropped:
         print(f"[Collinear Dropped | {y_col}] Absorbed by FEs: {dropped}")
@@ -460,6 +469,73 @@ def fit_twoway_fe_ols(
             for nm, b, s, t, pa, pw in zip(kept_names, beta, se, t_stats, p_asym, boot_p)
         ],
     }
+
+
+def restricted_wild_cluster_bootstrap_p(
+    df: pd.DataFrame,
+    y_col: str,
+    x_cols: list[str],
+    test_col: str,
+    fe1_col: str = "unit_cohort",
+    fe2_col: str = "ind_cohort_year",
+    cluster_col: str = "jurisdiction",
+    n_boot: int = 999,
+    seed: int = 42,
+) -> dict | None:
+    """
+    Restricted wild cluster bootstrap (WCR; null H0: beta_test = 0 imposed) with Webb (2023) six-point
+    weights and one-way cluster-robust t-statistics, both for the original and the bootstrap draws.
+    Recommended over the unrestricted bootstrap when clusters are few or few clusters are treated
+    (Cameron, Gelbach & Miller, 2008; MacKinnon & Webb, 2017).
+    """
+    req = [y_col] + x_cols + [fe1_col, fe2_col, cluster_col]
+    sub = df.dropna(subset=req)
+    if len(sub) < 30 or test_col not in x_cols:
+        return None
+    Z = demean_twoway_fe(sub[[y_col] + x_cols].to_numpy(dtype=float), sub[fe1_col].to_numpy(), sub[fe2_col].to_numpy())
+    y, X = Z[:, 0], Z[:, 1:]
+    keep: list[int] = []
+    for i in range(X.shape[1]):
+        if np.std(X[:, i]) <= 1e-10:
+            continue
+        cand = X[:, keep + [i]]
+        if np.linalg.matrix_rank(cand / np.linalg.norm(cand, axis=0), tol=1e-8) == len(keep) + 1:
+            keep.append(i)
+    names = [x_cols[i] for i in keep]
+    if test_col not in names:
+        return None
+    X = X[:, keep]
+    j = names.index(test_col)
+    clusters = sub[cluster_col].to_numpy()
+    _, inv = np.unique(clusters, return_inverse=True)
+    n_cl = int(inv.max()) + 1
+    if n_cl < 2:
+        return None
+
+    XtX_inv = np.linalg.pinv(X.T @ X)
+    beta = XtX_inv @ (X.T @ y)
+    resid = y - X @ beta
+    se_j = np.sqrt(max((XtX_inv @ _cluster_meat(X, resid, clusters) @ XtX_inv)[j, j], 1e-16))
+    t_obs = beta[j] / se_j
+
+    X_r = np.delete(X, j, axis=1)
+    if X_r.shape[1] > 0:
+        beta_r = np.linalg.lstsq(X_r, y, rcond=None)[0]
+        y_fit_r = X_r @ beta_r
+    else:
+        y_fit_r = np.zeros_like(y)
+    resid_r = y - y_fit_r
+
+    rng = np.random.default_rng(seed)
+    exceed = 0
+    for _ in range(n_boot):
+        w = webb_six_point_weights(rng, n_cl)[inv]
+        yb = y_fit_r + resid_r * w
+        bb = XtX_inv @ (X.T @ yb)
+        eb = yb - X @ bb
+        seb = np.sqrt(max((XtX_inv @ _cluster_meat(X, eb, clusters) @ XtX_inv)[j, j], 1e-16))
+        exceed += abs(bb[j] / seb) >= abs(t_obs)
+    return {"t_cluster": float(t_obs), "se_cluster": float(se_j), "p_wcr_webb": exceed / n_boot if n_boot > 0 else np.nan, "n_clusters": n_cl}
 
 
 def entropy_balance_weights(
@@ -674,9 +750,13 @@ def export_formatted_tables(out_dir: Path, formats: list[str], csv_paths: list[P
         if df.empty:
             continue
         if "coef" in df.columns and "p_wild_webb" in df.columns:
+            # Stars follow the restricted (null-imposed) wild bootstrap p where a table reports one.
+            p_star = df["p_wild_webb"]
+            if "p_wcr_webb" in df.columns:
+                p_star = df["p_wcr_webb"].where(df["p_wcr_webb"].notna(), df["p_wild_webb"])
             df["coef_fmt"] = [
                 f"{c:.4f}{_stars(p)} ({s:.4f})"
-                for c, s, p in zip(df["coef"], df["se_twoway"], df["p_wild_webb"])
+                for c, s, p in zip(df["coef"], df["se_twoway"], p_star)
             ]
         stem = csv_path.stem
         if want_md:

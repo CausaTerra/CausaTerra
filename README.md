@@ -60,6 +60,18 @@ preset_options:
   iv_instruments: [my_instrument]
 ```
 
+The pack also derives the carbon-accounting variables while a study builds its panel. These are plain functions; the study supplies its own tables (category disclosures, multipliers, regime schedule):
+
+| Function | Produces |
+|---|---|
+| `causaterra.core.code_regime(panel, rules)` | Regulatory regime per unit-year from a rule table |
+| `ex_ante_intensity_split(panel, base_years=...)` | `HighPhysCarbon_ex_ante`: pre-period (S1+S2)/assets above the median |
+| `physical_scope3_benchmark(panel, multipliers=...)` | `S3_physical_matched`: energy × factor + Scope 1 × upstream multiplier |
+| `category_attrition_rate(categories)` | `CAR`: share of last year's Scope 3 categories dropped |
+| `assurance_indicators(panel)` | `Assur_Reasonable`, `Assur_Limited`, `Assur_Big4`, `Assur_Engineering` |
+
+`assurance_indicators(match="word")` uses word-boundary matching, which avoids false positives such as "ey" in "survey" (the default substring rule keeps earlier results reproducible).
+
 ### Any other study
 
 List the analyses directly; term names follow the columns you name. Explicit `analyses` run after a preset's tables, so the two combine.
