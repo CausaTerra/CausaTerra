@@ -7,6 +7,7 @@ terms, so they are fetched, never committed.
 | Path | Contents |
 |---|---|
 | `.env` | API keys and account tokens for free-access sources (`NAME=value` lines) |
+| `universe.csv` | Master firm list sources map onto: `ticker`, `company_hint`, `jurisdiction`, `sector`, ... |
 | `catalog.json` | Per source: when it was fetched and built, each file's SHA-256 and size |
 | `reference/` | Hand-staged downloads (emission-factor workbooks, input-output tables) |
 | `raw/<source>/` | Downloads as received |

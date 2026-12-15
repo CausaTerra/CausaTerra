@@ -16,7 +16,7 @@ Tables: the `carbon_accounting` preset (`tables.py`).
 """
 
 from causaterra.analyses.presets import register_preset
-from causaterra.packs.carbon_accounting import tables
+from causaterra.packs.carbon_accounting import sources, tables
 from causaterra.packs.carbon_accounting.assurance import assurance_indicators
 from causaterra.packs.carbon_accounting.exposure import ex_ante_intensity_split
 from causaterra.packs.carbon_accounting.metrics import compute_cmw, compute_ln_assets, compute_measurement_wedge
@@ -37,5 +37,6 @@ __all__ = [
     "ex_ante_intensity_split",
     "mean_conversion_factor",
     "physical_scope3_benchmark",
+    "sources",
     "tables",
 ]

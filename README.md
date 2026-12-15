@@ -72,6 +72,34 @@ The pack also derives the carbon-accounting variables while a study builds its p
 
 `assurance_indicators(match="word")` uses word-boundary matching, which avoids false positives such as "ey" in "survey" (the default substring rule keeps earlier results reproducible).
 
+### Data sources
+
+CausaTerra fetches free and open data into its data home (`data/` in a source checkout; see [data/README.md](data/README.md)), builds normalized tables from it, and assembles panels that studies extract with `causaterra-extract`:
+
+```powershell
+causaterra-ingest --list
+causaterra-ingest --sources eu_osf,eu_osf_clean
+causaterra-ingest --offline          # rebuild processed tables from what is already downloaded
+```
+
+Carbon-accounting sources so far:
+
+| Source | Provider | Input |
+|---|---|---|
+| `useeio_factors` | US EPA supply-chain GHG emission factors v1.4.0 | `reference/`, staged |
+| `exiobase_classifications`, `exiobase_hiot_extensions` | EXIOBASE 3 hybrid v3.3.18 | `reference/`, staged |
+| `exiobase_leontief_benchmarks` | EXIOBASE 3.11.2 (2024) Leontief GHG shares and energy intensities | `reference/`, staged |
+| `uk_desnz_factors` | UK DESNZ GHG conversion factors, flat format | `reference/`, staged |
+| `ipcc_efdb` | IPCC Emission Factor Database export | `reference/`, staged |
+| `open_lca_physical_factors` | Physical Scope 3 factors derived from the four tables above | derived |
+| `eu_osf`, `eu_osf_clean` | OSF corporate-sustainability-tracker, ESRS-aligned indicators | downloaded |
+| `eu_emission_reports_benchmark` | Hugging Face `nopperl/corporate-emission-reports`, 2022 comparison | `reference/`, staged |
+| `climate_trace_baselines` | Climate TRACE v6 country emissions | API |
+| `esrs_ixbrl` | ESEF/ESRS annual reports; French packages from the AMF BDIF | API + `raw/esrs_ixbrl/` |
+| `report_pdfs` | CDP Climate Change responses and sustainability report PDFs | `raw/report_pdfs/` |
+
+Staged sources name the file they need and where to get it when it is missing.
+
 ### Any other study
 
 List the analyses directly; term names follow the columns you name. Explicit `analyses` run after a preset's tables, so the two combine.

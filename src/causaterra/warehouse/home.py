@@ -7,6 +7,7 @@ own folders (`causaterra.warehouse.extract`).
 Layout:
     <home>/
       .env                 credentials for free-access APIs (API keys, account tokens)
+      universe.csv         master firm list: ticker, company_hint, jurisdiction, sector, ...
       catalog.json         per source: when fetched/built, files with SHA-256, package version
       reference/           hand-staged downloads (factor workbooks, index lists)
       raw/<source>/        immutable downloads, as received
@@ -58,6 +59,11 @@ class DataHome:
         return f"DataHome({str(self.root)!r})"
 
     # Folders -----------------------------------------------------------------
+    @property
+    def universe(self) -> Path:
+        """The master firm list sources map provider records onto (unit id, name, jurisdiction, sector, ...)."""
+        return self.root / "universe.csv"
+
     @property
     def processed(self) -> Path:
         return self._dir("processed")
