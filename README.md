@@ -1,8 +1,33 @@
-# CausaTerra
+<h1 align="center">CausaTerra</h1>
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25237748.svg)](https://doi.org/10.5281/zenodo.25237748)
+<p align="center">
+  <b>An open, multi-scale sustainability data warehouse and evaluation engine.</b><br>
+  Fetch free data, link it by open identifiers, assemble analysis panels, run the estimators, and record the provenance of every number.
+</p>
 
-An open, multi-scale sustainability data warehouse and evaluation engine. It links four scales of analysis through shared open identifiers and a common provenance layer:
+<p align="center">
+  <a href="https://doi.org/10.5281/zenodo.25237748"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.25237748.svg"></a>
+  <a href="https://github.com/jgp-founder/CausaTerra/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/jgp-founder/CausaTerra/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="Python" src="https://img.shields.io/badge/python-3.11%20%7C%203.12-blue">
+  <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-green"></a>
+</p>
+
+<p align="center">
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#data-sources">Data sources</a> ·
+  <a href="#data-licences-and-governance">Licences</a> ·
+  <a href="#roadmap">Roadmap</a> ·
+  <a href="#citing-causaterra">Cite</a>
+</p>
+
+---
+
+## Why CausaTerra
+
+Sustainability research spans several scales, and each study usually rebuilds the same plumbing by hand: registry lookups, emission-factor tables, filings scrapers, and ad hoc panel assembly. Paid platforms (WRDS, Bloomberg, Refinitiv, CDP, I/B/E/S) cover some of this, but not everyone has access.
+
+CausaTerra does that work once, in one place, from **free and open-access sources**. It links four scales through shared open identifiers and a common provenance layer:
 
 | Scale | Field | Typical unit | Typical method |
 |---|---|---|---|
@@ -11,52 +36,75 @@ An open, multi-scale sustainability data warehouse and evaluation engine. It lin
 | Operational / digital | **GreenOps** | service-day, region-hour | high-frequency rollups, reversible interventions |
 | Value chain | **Life cycle sustainability assessment (LCSA)** | product, sector | input-output (Leontief) and multi-criteria analysis |
 
-These fields are not one discipline and do not all run difference-in-differences. What they share is the data and the pitfalls: the same registries, grid and emission-factor tables, and the same cross-scale errors (look-ahead in ownership links, averaged ratios, spend-driven co-movement). CausaTerra handles those once, in one place.
+These fields do not all run difference-in-differences. What they share is the data and the pitfalls: the same registries, grid and emission-factor tables, and the same cross-scale errors (look-ahead in ownership links, averaged ratios, spend-driven co-movement). CausaTerra handles those centrally.
 
-CausaTerra fetches free and open-access data, links it by standard identifiers, assembles analysis panels, derives the field's variables, and runs the estimators, recording the provenance of every number. It is built for researchers without institutional or paid data access (WRDS, Bloomberg, Refinitiv, CDP, I/B/E/S): one pipeline replaces the collection scripts each study would otherwise write by hand.
+## Highlights
 
-**Maturity.** Depth differs by field, and the table says so plainly:
+- **Open-data warehouse.** A registry of fetchers for free sources, writing raw and processed tables into a local data home, with SHA-256 hashes in a catalog.
+- **Linked entity spine.** Parquet tables for firms, facilities, grid regions, sectors and cloud regions, keyed by LEI, ISIN/FIGI, ISO 3166 and NACE/ISIC codes, with interval-dated links so ownership is never looked up from the future.
+- **Ratio-safe rollups.** Cross-grain aggregation (`sum`, `weighted_mean`, `ratio_of_sums`, with `min_coverage`) so averaged ratios are not mistaken for ratios of sums.
+- **Licence governance built in.** Every source declares `open`, `fetch_only` or `proprietary`; a public deposit redacts what it may not redistribute and ships verification hashes and rebuild commands.
+- **Declarative studies.** One `StudySpec` v2 YAML runs causal designs (`absorbing_binary`, `on_off`, `continuous_dose`) or non-causal cross-sectional assessments.
+- **Provenance for every number.** Each run writes `run_manifest.json` and `replication_report.md`.
+- **Regression-locked.** Two synthetic cases pin all 13 carbon-accounting tables to 1e-9, so a refactor that changes any number fails CI.
+
+## Maturity
 
 | Pack | State |
 |---|---|
+| Core (entity spine, rollups, licences, provenance, `StudySpec` v2) | Implemented, field-agnostic |
 | `carbon_accounting` | Implemented and regression-tested (sources, derivations, 13 golden tables) |
 | `lcsa` | Planned (`v0.3.0`): Leontief/MRIO engine, fixed-reference TOPSIS, SMAA |
 | `climate` | Planned (`v0.4.0`): facility hazard exposure, continuous-dose DiD, spatial SEs |
 | `greenops` | Planned (`v0.5.0`): SCI, grid-intensity wedge, GenAI query carbon and water |
 
-The shared core (entity spine, rollups, licence tracking, provenance, `StudySpec` v2) is field-agnostic and already runs non-carbon panels, cross-sectional studies and continuous-dose designs.
-
-```text
-free and open sources ──► data home ──► panel assembly ──► study extract ──► estimators ──► tables + provenance
- (registries, filings,     raw/ +         (per field)        (the study's      (DiD, event     run_manifest.json,
-  emissions, factors)      processed/                         own folder)       study, IV...)   replication report
-```
-
-The repository holds code only. Fetched data lives in the data home (git-ignored), and each study keeps its own config, extracted panel and outputs in its own folder.
-
-## Scope and limits
-
-- **Universe.** The data home is designed as linked entity tables (firms, facilities, grid regions, sectors and products, cloud regions) keyed by open identifiers (LEI, ISIN/FIGI, ISO 3166 country codes, NACE/ISIC sector codes), so one fetch serves all four fields. A study selects its own firms and adds its own labels at extract time.
-- **Free data has gaps.** Free sources do not replace every paid dataset. Examples: supplier-level CDP detail, thin emerging-market financials, issue-level bond spreads, analyst revisions. Coverage is reported rather than hidden.
-- **Licences.** Some open data (government data, GLEIF, Wikidata, EXIOBASE, Ember) may be redistributed with attribution; other free services set terms of use that may not allow it. CausaTerra therefore shares code, not data: each user fetches into their own data home, and the catalog's SHA-256 hashes show whether two users hold the same inputs.
-- **Free data changes.** Providers revise and remove records. For replication, archive the study's extracted panel with its provenance file.
-
-## Status
-
 Version `0.1.0`. The import package is `causaterra`.
 
-- **Data home and multi-entity Parquet spine** (`causaterra.warehouse`, `causaterra.core.keys`): linked Parquet entity tables (`firms`, `facilities`, `grid_regions`, `sectors`, `cloud_regions`, interval-dated `entity_links`) preserving leading-zero IDs (CIK, NACE, NAICS, company numbers), ratio-safe cross-grain rollups (`sum`, `weighted_mean`, `ratio_of_sums` + `min_coverage`), a source registry (`bulk` Tier A and `--universe` `scoped` Tier B), `causaterra-ingest`, and `causaterra-extract`.
-- **Three-tier licence governance & Zenodo deposit splitting** (`causaterra.core.licence`): every source and local overlay declares `open` | `fetch_only` | `proprietary`; `causaterra-extract --public-deposit` emits a Zenodo-safe public panel with restricted columns redacted alongside per-column SHA-256 verification hashes and rebuild commands.
-- **Unified `StudySpec` v2 & pluggable `design:`** (`causaterra.core.spec`, `causaterra.core.study`): runs causal panel studies (`absorbing_binary`, `on_off`, `continuous_dose`) as well as non-causal cross-sectional/longitudinal assessments (`design: {type: none}`) without requiring unused dimensions.
-- **Analyses** (`causaterra.analyses`): reusable table builders (`descriptives`, `coverage`, `did`, `psm`, `eb_balance`, `event_study`, `moderation`, `placebo_loo`, `heckman`, `leadlag`, `iv`). A study lists them by name; you can register your own.
-- **Domain packs & metric lineage** (`causaterra.packs`, `causaterra.core.metrics`): metrics with inputs, units, pillar, sign direction, and `measurement_basis` (`physical` | `spend_scaled` | `hybrid` | `financial`) for automatic common-driver detection. `carbon_accounting` is available; `lcsa`, `climate`, and `greenops` are next.
-- **Provenance**: every run writes `run_manifest.json` (SHA-256 of inputs, config and outputs, seed, sample attrition, consumed data licences, Zenodo deposit verdict, and tables produced) and `replication_report.md`.
-- **Golden-file test** (`tests/test_golden.py`): two synthetic cases lock all 13 `carbon_accounting` tables to 1e-9, so a refactor that changes any number fails.
-- **Next:** remaining global registries and filings (`v0.1.x` onto the Parquet entity spine); Callaway–Sant'Anna, Borusyak–Jaravel–Spiess imputation and Romano–Wolf joint multi-outcome estimators (`v0.2.0`); the `lcsa` (`v0.3.0`), `climate` (`v0.4.0`), and `greenops` (`v0.5.0`) packs.
+## How it works
+
+```mermaid
+flowchart LR
+    A["Free and open sources<br/>registries, filings,<br/>emissions, factors"] --> B["Data home<br/>raw/ + processed/<br/>+ catalog.json"]
+    B --> C["Panel assembly<br/>(per field pack)"]
+    C --> D["Study extract<br/>(the study's own folder)"]
+    D --> E["Estimators<br/>DiD, event study, IV, ..."]
+    E --> F["Tables + provenance<br/>run_manifest.json<br/>replication_report.md"]
+```
+
+The repository holds **code only**. Fetched data lives in the data home (git-ignored), and each study keeps its own config, extracted panel and outputs in its own folder.
+
+| Layer | Package | Role |
+|---|---|---|
+| Warehouse | `causaterra.warehouse` | Source registry, fetchers, data home, Parquet entity spine, extract |
+| Core | `causaterra.core` | `StudySpec`, study runner, metric lineage, keys and rollups, licences, manifests |
+| Analyses | `causaterra.analyses` | Table builders: descriptives, coverage, DiD, PSM, event study, moderation, placebo, Heckman, lead-lag, IV |
+| Packs | `causaterra.packs` | Field-specific sources, derivations and table presets |
+
+## Quickstart
+
+Requires Python 3.11 or 3.12.
+
+```powershell
+uv venv --python 3.12
+uv pip install -e ".[dev,plot]"
+.venv\Scripts\python -m pytest -q
+.venv\Scripts\python examples\quickstart_synthetic.py   # synthetic data, offline
+```
+
+Fetch open data and list what is available:
+
+```powershell
+causaterra-ingest --list
+causaterra-ingest --sources eu_osf,eu_osf_clean
+causaterra-ingest --sources yfinance_earnings_history --universe study\data\universe.csv
+causaterra-ingest --offline          # rebuild processed tables from what is already downloaded
+```
+
+Some sources need a personal key or account (for example `OSI_API_KEY`, `FRED_API_KEY`, `DART_API_KEY`, `NZDPU_*`). Put them in the data home's `.env`; the source reports which one is missing and never writes a key to disk or to a message.
 
 ## Using CausaTerra from a study
 
-A study folder holds only what is specific to the study; the data comes from the data home:
+A study folder holds only what is specific to the study; the data comes from the data home.
 
 ```text
 my_study/
@@ -95,9 +143,25 @@ result = ct.Study(spec).run(panel_path="data/panel.csv")
 result.export("outputs/")
 ```
 
-### Carbon accounting tables
+### Any other study
 
-`preset: carbon_accounting` builds the pack's table set: `descriptive_stats`, `coverage`, `stacked_did`, `event_study` (+ `event_study_primary` and a figure), `psm_robustness`, `moderation`, `eb_robustness`, `eb_balance`, `placebo_loo`, `heckman`, `leadlag` and `iv_2sls`. Every column it uses is an option with a carbon-accounting default:
+List the analyses directly; term names follow the columns you name. Explicit `analyses` run after a preset's tables, so the two combine.
+
+```yaml
+unit_col: service
+jurisdiction_col: region
+regime_col: Rule
+analyses:
+  - {name: coverage, by: region}
+  - {name: did, outcomes: [renewable_share]}                         # Treat_x_Post
+  - {name: did, outcomes: [renewable_share], heterogeneity: HighLoad, table: did_by_load}
+  - {name: event_study, outcomes: [renewable_share]}                 # pre-trend test on all leads
+  - {name: placebo_loo, outcome: renewable_share, loo_col: region}
+```
+
+## Carbon accounting pack
+
+`preset: carbon_accounting` builds `descriptive_stats`, `coverage`, `stacked_did`, `event_study` (+ `event_study_primary` and a figure), `psm_robustness`, `moderation`, `eb_robustness`, `eb_balance`, `placebo_loo`, `heckman`, `leadlag` and `iv_2sls`. Every column it uses is an option with a carbon-accounting default:
 
 ```yaml
 unit_col: ticker
@@ -112,7 +176,7 @@ preset_options:
   iv_instruments: [my_instrument]
 ```
 
-The pack also derives the carbon-accounting variables while a study builds its panel. These are plain functions; the study supplies its own tables (category disclosures, multipliers, regime schedule):
+The pack also derives variables while a study builds its panel. These are plain functions; the study supplies its own tables:
 
 | Function | Produces |
 |---|---|
@@ -121,24 +185,17 @@ The pack also derives the carbon-accounting variables while a study builds its p
 | `physical_scope3_benchmark(panel, multipliers=...)` | `S3_physical_matched`: energy × factor + Scope 1 × upstream multiplier |
 | `category_attrition_rate(categories)` | `CAR`: share of last year's Scope 3 categories dropped |
 | `assurance_indicators(panel)` | `Assur_Reasonable`, `Assur_Limited`, `Assur_Big4`, `Assur_Engineering` |
-| `add_market_proxies(panel, rf)` | Cost-of-equity, distance-to-default and ROA-dispersion proxies, with t+1 leads (risk-free rate from `us_treasury_10y`) |
+| `add_market_proxies(panel, rf)` | Cost-of-equity, distance-to-default and ROA-dispersion proxies with t+1 leads |
 | `jurisdiction_grid_intensity(table, areas)` | Grid intensity by jurisdiction and year from `ember_yearly_electricity` |
 | `link_nger_firms(corporations, universe)` | NGER energy and Scope 1 and 2 per firm-year, linked by ABN or unique exact name |
 | `reit_floor_area(tickers, pdf_dir=, esef_dir=)` | Candidate REIT floor areas (m2) read from staged reports |
-| `open_wikirate_answers(answers)` | The `wikirate_answers` rows that may go into a public deposit (see the table below) |
+| `open_wikirate_answers(answers)` | The `wikirate_answers` rows that may go into a public deposit |
 
 `assurance_indicators(match="word")` uses word-boundary matching, which avoids false positives such as "ey" in "survey" (the default substring rule keeps earlier results reproducible).
 
-### Data sources
+## Data sources
 
-CausaTerra fetches free and open data into its data home (`data/` in a source checkout; see [data/README.md](data/README.md)), builds normalized tables from it, and assembles panels that studies extract with `causaterra-extract`:
-
-```powershell
-causaterra-ingest --list
-causaterra-ingest --sources eu_osf,eu_osf_clean
-causaterra-ingest --sources yfinance_earnings_history --universe study\data\universe.csv
-causaterra-ingest --offline          # rebuild processed tables from what is already downloaded
-```
+Free and open data is fetched into the data home (`data/` in a source checkout; see [data/README.md](data/README.md)), turned into normalised tables, and assembled into panels that studies extract with `causaterra-extract`.
 
 Carbon-accounting sources so far:
 
@@ -161,6 +218,7 @@ Carbon-accounting sources so far:
 | `gdelt_controversy` | GDELT DOC 2.0 / BigQuery GKG environmental media salience (`Shock_gdelt_t1`) | API, `--universe` (`open`) |
 | `yfinance_earnings_history` | Historical quarterly actual vs. consensus EPS surprise (`Disp_eps_surprise_t1`) | API, `--universe` (`fetch_only`) |
 | `yfinance_financials` | Yahoo Finance annual statements and prices: assets, debt, equity, income, capex, R&D, market cap, Tobin's Q, equity volatility per firm-year | API, `--universe` (`fetch_only`) |
+| `kr_dart_financials` | Korea's Open DART: key accounts of annual reports of listed companies (assets, liabilities, equity, revenue, operating and net income), first-reported and latest values; needs your own `DART_API_KEY`; run live for four large firms | API (`fetch_only`) |
 | `wikirate_answers` | WikiRate answers (GRI, SBTi, Net Zero Tracker, Commons, GreenDex) with a per-row `license_confidence` (`sourced`, `label_trusted`, `unverified`, `upstream_restricted`); WikiRate's CC BY label covers its hosting, not upstream terms | API (`open`, filter with `open_wikirate_answers`) |
 | `nzdpu_emissions` | NZDPU company emissions; its terms are non-commercial with no bulk export, so it stays local | API, `--universe` (`fetch_only`) |
 | `osi_emissions` | Open Sustainability Index emissions (CC BY-SA 4.0); needs your own `OSI_API_KEY`; not yet run live | API, `--universe` (`open`) |
@@ -171,23 +229,45 @@ Carbon-accounting sources so far:
 
 Staged sources name the file they need and where to get it when it is missing.
 
-### Any other study
+## Data licences and governance
 
-List the analyses directly; term names follow the columns you name. Explicit `analyses` run after a preset's tables, so the two combine.
+CausaTerra shares **code, not data**. Each user fetches into their own data home, and the catalog's SHA-256 hashes show whether two users hold the same inputs.
 
-```yaml
-unit_col: service
-jurisdiction_col: region
-regime_col: Rule
-analyses:
-  - {name: coverage, by: region}
-  - {name: did, outcomes: [renewable_share]}                         # Treat_x_Post
-  - {name: did, outcomes: [renewable_share], heterogeneity: HighLoad, table: did_by_load}
-  - {name: event_study, outcomes: [renewable_share]}                 # pre-trend test on all leads
-  - {name: placebo_loo, outcome: renewable_share, loo_col: region}
+| Tier | Meaning | In a public deposit |
+|---|---|---|
+| `open` | Redistribution allowed with attribution (e.g. GLEIF, Ember, NGER, CC BY sources) | Included |
+| `fetch_only` | Free to fetch, but terms do not allow redistribution (e.g. NZDPU, `yfinance`, Korea's Open DART) | Redacted; rebuild command shipped |
+| `proprietary` | Paid or licensed overlay supplied by the user | Never included |
+
+Two things to know before publishing anything built on third-party aggregators:
+
+- **An open label is not always the original publisher's licence.** `wikirate_answers` carries a per-row `license_confidence` (`sourced`, `label_trusted`, `unverified`, `upstream_restricted`); filter with `open_wikirate_answers` before a deposit.
+- **Share-alike applies.** Values from CC BY-SA sources (for example `osi_emissions`) carry the same licence into anything you adapt from them.
+
+Free data also has gaps (supplier-level CDP detail, thin emerging-market financials, issue-level bond spreads, analyst revisions) and providers revise or remove records. Coverage is reported rather than hidden, and for replication you should archive a study's extracted panel with its provenance file.
+
+## Reproducibility
+
+- Every run writes `run_manifest.json`: SHA-256 of inputs, config and outputs, seed, sample attrition, consumed data licences, the Zenodo deposit verdict, and the tables produced. `causaterra-verify` re-checks it.
+- `replication_report.md` summarises the run in readable form.
+- CI runs offline with mocked HTTP, so it shows the code works against recorded response shapes, not that a provider behaves that way today. Manual live checks are logged with dates in [docs/DEVELOPMENT_RECORD.md](docs/DEVELOPMENT_RECORD.md).
+
+## Repository layout
+
+```text
+src/causaterra/
+├── core/         study spec and runner, metric lineage, keys and rollups, licences, manifests
+├── warehouse/    source registry, fetchers, data home, entity spine, extract
+├── analyses/     table builders and presets
+├── packs/        carbon_accounting (implemented); lcsa, climate, greenops (planned)
+├── plugins/      adapters for local or proprietary overlays
+└── reporting/    replication report
+tests/            unit tests plus golden regression tests
+examples/         offline synthetic quickstart
+docs/             development record and history
 ```
 
-## Install (development)
+## Development
 
 ```powershell
 uv venv --python 3.12
@@ -195,16 +275,33 @@ uv pip install -e ".[dev,plot]"
 .venv\Scripts\python -m pytest -q
 ```
 
-## Quickstart (synthetic data, offline)
+CI runs the suite on Ubuntu and Windows with Python 3.11 and 3.12 for every push and pull request to `main`. A change that moves any golden number fails the build.
 
-```powershell
-.venv\Scripts\python examples\quickstart_synthetic.py
-```
+## Roadmap
 
-## Cite
+| Version | Scope |
+|---|---|
+| `v0.1.x` | Remaining global registries and filings onto the Parquet entity spine; full parity with the earlier collection scripts |
+| `v0.2.0` | Callaway–Sant'Anna, Borusyak–Jaravel–Spiess imputation and Romano–Wolf joint multi-outcome estimators |
+| `v0.3.0` | `lcsa` pack: Leontief/MRIO engine, fixed-reference TOPSIS, SMAA |
+| `v0.4.0` | `climate` pack: facility hazard exposure, continuous-dose DiD, spatial SEs |
+| `v0.5.0` | `greenops` pack: SCI, grid-intensity wedge, GenAI query carbon and water |
+| `v1.0.0` | Documentation site, coverage benchmark, software paper |
 
-Cite the software with the **concept DOI** [10.5281/zenodo.25237748](https://doi.org/10.5281/zenodo.25237748), which always resolves to the latest version. To pin an exact release, use its version DOI (v0.1.0: [10.5281/zenodo.25237749](https://doi.org/10.5281/zenodo.25237749)). Machine-readable metadata is in `CITATION.cff`.
+## Citing CausaTerra
+
+Cite the software with the **concept DOI** [10.5281/zenodo.25237748](https://doi.org/10.5281/zenodo.25237748), which always resolves to the latest version. To pin an exact release, use its version DOI (v0.1.0: [10.5281/zenodo.25237749](https://doi.org/10.5281/zenodo.25237749)). Machine-readable metadata is in [CITATION.cff](CITATION.cff).
+
+## Contributing
+
+Issues and pull requests are welcome at [github.com/jgp-founder/CausaTerra](https://github.com/jgp-founder/CausaTerra). Please run the test suite before opening a pull request, and do not change a golden number without explaining why it should move.
+
+## Acknowledgements and required notices
+
+This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.
+
+Data providers keep their own licences and attribution requirements; each source's `attribution` field in the registry names them. The Open Sustainability Index is licensed CC BY-SA 4.0. Net Zero Tracker data is CC BY up to 2 December 2024 and CC BY-NC from 3 December 2024.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+Code: MIT. See [LICENSE](LICENSE). Data keeps the licences of its providers, as described above.
