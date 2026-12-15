@@ -160,6 +160,7 @@ Carbon-accounting sources so far:
 | `public_enforcement` | US EPA ECHO & UK Environment Agency enforcement registers (`Shock_t1`) | API, `--universe` (`open`) |
 | `gdelt_controversy` | GDELT DOC 2.0 / BigQuery GKG environmental media salience (`Shock_gdelt_t1`) | API, `--universe` (`open`) |
 | `yfinance_earnings_history` | Historical quarterly actual vs. consensus EPS surprise (`Disp_eps_surprise_t1`) | API, `--universe` (`fetch_only`) |
+| `yfinance_financials` | Yahoo Finance annual statements and prices: assets, debt, equity, income, capex, R&D, market cap, Tobin's Q, equity volatility per firm-year | API, `--universe` (`fetch_only`) |
 | `wikirate_answers` | WikiRate answers (GRI, SBTi, Net Zero Tracker, Commons, GreenDex) with a per-row `license_confidence` (`sourced`, `label_trusted`, `unverified`, `upstream_restricted`); WikiRate's CC BY label covers its hosting, not upstream terms | API (`open`, filter with `open_wikirate_answers`) |
 | `nzdpu_emissions` | NZDPU company emissions; its terms are non-commercial with no bulk export, so it stays local | API, `--universe` (`fetch_only`) |
 | `osi_emissions` | Open Sustainability Index emissions (CC BY-SA 4.0); needs your own `OSI_API_KEY`; not yet run live | API, `--universe` (`open`) |
