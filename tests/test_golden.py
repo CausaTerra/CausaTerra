@@ -21,7 +21,13 @@ sys.path.insert(0, str(GOLDEN_DIR))
 from generate_golden import CASES, out_dir, run_reference  # noqa: E402
 
 RTOL = 1e-9
-ATOL = 1e-12
+# Values that are numerically zero (e.g. IV first-stage residual moments) differ
+# by ~1e-12 across BLAS/LAPACK builds, so the absolute floor is 1e-10.
+ATOL = 1e-10
+# Iterative estimators (Heckman MLE) converge only to the optimiser's own
+# tolerance, so they cannot reproduce to 1e-9 across scipy/numpy builds.
+ITERATIVE_TABLES = {"heckman"}
+ITERATIVE_RTOL = 1e-6
 
 PARAMS = [(case, p) for case in CASES for p in sorted(out_dir(case).glob("*.csv"))]
 
@@ -56,7 +62,8 @@ def test_table_matches_golden(case, golden_path, current_tables):
         if pd.api.types.is_numeric_dtype(e) and pd.api.types.is_numeric_dtype(a):
             np.testing.assert_allclose(
                 a.to_numpy(dtype=float), e.to_numpy(dtype=float),
-                rtol=RTOL, atol=ATOL, equal_nan=True,
+                rtol=ITERATIVE_RTOL if name in ITERATIVE_TABLES else RTOL,
+                atol=ATOL, equal_nan=True,
                 err_msg=f"{case}/{name}.{col} drifted from the reference",
             )
         else:
