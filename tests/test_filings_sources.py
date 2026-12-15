@@ -432,6 +432,9 @@ def test_ch_fetch_build_end_to_end(tmp_path, ch_env, monkeypatch):
     assert cw.loc["F_NAME", "match"] == "name_exact" and cw.loc["F_NAME", "company_number"] == "01833679"
     assert cw.loc["F_TWIN", "match"] == "ambiguous" and pd.isna(cw.loc["F_TWIN", "company_number"])
     assert cw.loc["F_NOPE", "match"] == "unmatched"
+    # Coverage is explicit: 2 accounts filings since year_min, both with iXBRL; the 2007 one is out of range.
+    assert cw.loc["F_CN", "accounts_filings"] == 2 and cw.loc["F_CN", "ixbrl_documents"] == 2
+    assert pd.isna(cw.loc["F_NOPE", "accounts_filings"])
 
     f = pd.read_parquet(home.processed / "uk_ch_accounts_facts.parquet")
     assert set(f["firm_id"]) == {"F_CN", "F_GLEIF", "F_NAME"}  # one company, three firms pointing at it
@@ -474,3 +477,22 @@ def test_ch_http_errors_are_reported(tmp_path, ch_env, monkeypatch, code, hint):
     monkeypatch.setattr(wh_http, "get_json", gj)
     status = ingest(DataHome(tmp_path), ["uk_ch_accounts"], universe=CH_UNIVERSE)["uk_ch_accounts"]
     assert status.startswith("unavailable") and str(code) in status and hint in status
+
+
+def test_ch_pdf_only_filer_is_visible_in_the_crosswalk(tmp_path, ch_env, monkeypatch):
+    calls: list[str] = []
+    gj, gb = fake_ch(calls)
+
+    def pdf_only(url, *, timeout=30, headers=None):
+        out = gj(url, timeout=timeout, headers=headers)
+        if isinstance(out, dict) and "application/xhtml+xml" in (out.get("resources") or {}):
+            return {"resources": {"application/pdf": {}}}
+        return out
+
+    monkeypatch.setattr(wh_http, "get_json", pdf_only)
+    monkeypatch.setattr(wh_http, "get_bytes", gb)
+    home = DataHome(tmp_path)
+    assert ingest(home, ["uk_ch_accounts"], universe=CH_UNIVERSE.iloc[:1]) == {"uk_ch_accounts": "ok"}
+    cw = pd.read_parquet(home.processed / "uk_ch_crosswalk.parquet").iloc[0]
+    assert cw["accounts_filings"] == 2 and cw["ixbrl_documents"] == 0
+    assert len(pd.read_parquet(home.processed / "uk_ch_accounts_facts.parquet")) == 0

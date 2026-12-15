@@ -50,3 +50,21 @@ How CausaTerra's development history is kept, so that it can be audited and reus
   relative change in two golden tables), `b9d3793` (`p_asym` slack), `c9a7f77` (Heckman `rtol` 1e-5).
 - **Release `v0.1.0`** was created from `c9a7f77` (CI green). The Zenodo DOI was minted after the release, from the
   GitHub integration.
+
+## Live verification log (manual runs against the real services)
+
+CI runs offline with mocked HTTP, so it shows the code works against recorded response shapes, not that the
+services behave that way today. These manual live checks are therefore logged separately, with dates. A source
+with no entry here has not been run live.
+
+| Date | Source | What was run | Result |
+|---|---|---|---|
+| 2026-12-15 | `gleif_lei`, `openfigi` | 3 firms (Apple, Vodafone, Microsoft) through `ingest` | All resolved to a LEI and a FIGI; Companies House number kept its leading zero. (Commit `bc9b0e8`.) |
+| 2026-12-15 | `wikidata_financials` | SPARQL query shape once; then the full source, 5 attempts | Query shape returned correct values with currency for two LEIs. **Full source not completed:** every later attempt, including one after waiting out the penalty, got HTTP 429 with `Retry-After: 1000`. Open. |
+| 2026-12-15 | `sec_edgar_facts` | not run | No `SEC_USER_AGENT` was available. Open. |
+| 2026-12-15 | `uk_ch_accounts` | Full source with a real API key on four companies | Authentication, filing-history pagination fields and document-metadata shape matched the code. Vodafone (`01833679`): all 20 accounts filings since 2009 are PDF-only, so no facts. Fever-Tree (`06139713`): iXBRL present but an exempt-company balance sheet with none of the target concepts, so 0 rows (correct). Zoopla (`06791345`): derived total assets extracted for three period ends, with first-filed dates and an identical comparative. A further eight large UK companies showed PDF-only latest filings (probe only). |
+
+Finding from the Companies House runs: large listed UK groups generally file PDF-only accounts, so an iXBRL
+source covers mainly smaller companies. The crosswalk now reports `accounts_filings` and `ixbrl_documents` per
+firm so this shows up as a number rather than as silently missing rows. This is a coverage limit for the
+software paper's coverage matrix, not a defect to be hidden.

@@ -558,17 +558,28 @@ class UKCompaniesHouseAccounts(_RateLimited):
         cw = pd.read_json(raw / "crosswalk.json", orient="records", dtype={"firm_id": str, "company_number": str})
         cw["firm_id"] = cw["firm_id"].astype(str)
         obs: list[dict[str, Any]] = []
+        n_filings: dict[str, int] = {}
+        n_ixbrl: dict[str, int] = {}
         for fid, number in zip(cw["firm_id"], cw["company_number"], strict=True):
             hist = raw / str(number) / "filing_history.json" if isinstance(number, str) else None
             if hist is None or not hist.exists():
                 continue
             for item in json.loads(hist.read_text(encoding="utf-8")):
+                made_up = (item.get("description_values") or {}).get("made_up_date") or ""
+                if made_up and int(made_up[:4]) < self.year_min:
+                    continue
+                n_filings[fid] = n_filings.get(fid, 0) + 1
                 doc = hist.parent / f"{item.get('transaction_id')}.xhtml"
                 if not doc.exists():
                     continue
+                n_ixbrl[fid] = n_ixbrl.get(fid, 0) + 1
                 for o in parse_ixbrl_observations(doc.read_bytes()):
                     obs.append({"firm_id": fid, **o, "filed": item.get("date"), "form": item.get("type"),
                                 "doc_id": item["transaction_id"]})
+        # Large listed groups usually file PDF-only accounts; make that gap visible instead of silent.
+        has_history = cw["firm_id"].isin(n_filings)
+        cw["accounts_filings"] = cw["firm_id"].map(n_filings).astype("Int64").where(has_history, pd.NA)
+        cw["ixbrl_documents"] = cw["firm_id"].map(n_ixbrl).fillna(0).astype("Int64").where(has_history, pd.NA)
         facts = aggregate_versions(pd.DataFrame(obs)) if obs else pd.DataFrame(
             columns=["firm_id", "concept", "period_end", "unit", "year"])
         written = [
