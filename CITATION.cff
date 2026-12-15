@@ -7,6 +7,11 @@ authors:
     family-names: "Pardiñas"
     orcid: "https://orcid.org/0009-0004-1092-671X"
 version: 0.1.0
+doi: "10.5281/zenodo.25237748"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25237749"
+    description: "Version DOI for v0.1.0 (the top-level doi is the concept DOI covering all versions)."
 license: MIT
 repository-code: "https://github.com/jgp-founder/CausaTerra"
 url: "https://github.com/jgp-founder/CausaTerra"

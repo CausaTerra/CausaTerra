@@ -1,5 +1,7 @@
 # CausaTerra
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25237748.svg)](https://doi.org/10.5281/zenodo.25237748)
+
 An open, multi-scale sustainability data warehouse and evaluation engine. It links four scales of analysis through shared open identifiers and a common provenance layer:
 
 | Scale | Field | Typical unit | Typical method |
@@ -185,6 +187,10 @@ uv pip install -e ".[dev,plot]"
 ```powershell
 .venv\Scripts\python examples\quickstart_synthetic.py
 ```
+
+## Cite
+
+Cite the software with the **concept DOI** [10.5281/zenodo.25237748](https://doi.org/10.5281/zenodo.25237748), which always resolves to the latest version. To pin an exact release, use its version DOI (v0.1.0: [10.5281/zenodo.25237749](https://doi.org/10.5281/zenodo.25237749)). Machine-readable metadata is in `CITATION.cff`.
 
 ## Licence
 
