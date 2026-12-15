@@ -104,6 +104,27 @@ def test_parse_identifiers_and_flatten():
     assert row["answer_id"] == 5 and row["year"] == 2024 and row["fetched"] == "2026-12-15" and row["role"] == "assurance"
 
 
+def test_license_confidence_rules():
+    from causaterra.warehouse.wikirate import licence_confidence as lc
+
+    assert lc("Global Reporting Initiative", "Annual Report 2019") == "sourced"
+    assert lc("Commons", None) == "unverified" and lc("GreenDex", "") == "unverified"
+    assert lc("Net Zero Tracker", "Net Zero Tracker Dataset 12/2024 snapshot") == "upstream_restricted"
+    assert lc("  CDP ", "CDP 2020") == "upstream_restricted"
+    assert lc("Commons", "x", {"commons": "upstream_restricted"}) == "upstream_restricted"  # file rule extends the defaults
+    assert lc("Net Zero Tracker", "x", {"net zero tracker": "sourced"}) == "sourced"  # and can reclassify them
+    assert flatten_answer(answer(5, 1, 101), "assurance", "2026-12-15")["license_confidence"] == "sourced"
+
+
+def test_designer_rules_file_flows_into_the_table_and_rejects_bad_values(tmp_path, monkeypatch):
+    home = DataHome(tmp_path)
+    (home.reference / "wikirate_designers.csv").write_text("designer,confidence\nWikirate International e.V.,upstream_restricted\n", encoding="utf-8")
+    assert run(home, Server(), monkeypatch) == "ok"
+    assert set(pd.read_parquet(home.processed / "wikirate_answers.parquet")["license_confidence"]) == {"upstream_restricted"}
+    (home.reference / "wikirate_designers.csv").write_text("designer,confidence\nX,maybe\n", encoding="utf-8")
+    assert ingest(home, ["wikirate_answers"], fetch=False)["wikirate_answers"].startswith("unavailable")
+
+
 # ----------------------------------------------------------------------------- source
 def test_registered_open_bulk_with_both_credentials():
     from causaterra.warehouse import get_source

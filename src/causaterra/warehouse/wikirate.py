@@ -14,6 +14,12 @@ the licence is stored on every row). The default metric list has two groups, edi
 To add or change metrics, put a `wikirate_metrics.csv` (columns `metric_id`, optional `role`) in the data home's
 `reference/` folder; its ids are added to the defaults.
 
+The CC BY label on a row is WikiRate's, not the original publisher's, so every row also carries `license_confidence`:
+`sourced` (the answer names a source document), `unverified` (no source named, origin untraceable) or
+`upstream_restricted` (the designer republishes data under narrower terms, e.g. Net Zero Tracker, CC BY-NC upstream;
+CDP, non-commercial). Rows are never dropped: filter on the column before publishing. Designers can be added or
+reclassified in `reference/wikirate_designers.csv` (columns `designer`, `confidence`).
+
 The API (https://data.wikirate.org/rest/v1, read-only) needs two credentials: the publishable key
 (`WIKIRATE_PUBLISHABLE_KEY`, header `apikey`) and the personal token (`WIKIRATE_API_KEY`, header `x-api-token`, begins
 with `wr_`). Neither is ever written to disk or put in a message.
@@ -68,7 +74,12 @@ DEFAULT_METRICS: dict[int, str] = {
     14311983: "climate_disclosure",  # Net Zero Tracker: Scope 2
     14311991: "climate_disclosure",  # Net Zero Tracker: Scope 3
 }
-ANSWER_COLS = "id,company_id,company,metric_id,metric_name,metric_designer,value,value_numeric,unit,value_type,year,sources,license,updated_at"
+# Designers whose WikiRate answers re-publish data under narrower terms than the CC BY 4.0 label WikiRate puts on them
+# (checked 2026-12-15): Net Zero Tracker data is CC BY-NC 4.0 upstream; CDP data is licensed to its users for
+# non-commercial use only. Add more in `reference/wikirate_designers.csv` (columns `designer`, `confidence`).
+DESIGNER_RULES: dict[str, str] = {"net zero tracker": "upstream_restricted", "cdp": "upstream_restricted"}
+CONFIDENCE_VALUES = ("sourced", "unverified", "upstream_restricted")
+ANSWER_COLS ="id,company_id,company,metric_id,metric_name,metric_designer,value,value_numeric,unit,value_type,year,sources,license,updated_at"
 COMPANY_COLS = "id,name,headquarters,company_identifiers,website,updated_at"
 METRIC_COLS = "id,metric_name,metric_designer,question,metric_type,value_type,unit,range,assessment_type,updated_at"
 
@@ -95,9 +106,28 @@ def parse_identifiers(raw: Any) -> dict[str, Any]:
     }
 
 
-def flatten_answer(a: dict[str, Any], role: str, fetched: str) -> dict[str, Any]:
+def licence_confidence(designer: Any, source_names: str | None, rules: dict[str, str] | None = None) -> str:
+    """
+    How far the row's CC BY label can be trusted for redistribution (WikiRate's label covers its own hosting, not the
+    terms of whatever the answer was compiled from):
+
+    * `upstream_restricted`: the metric designer republishes data whose own terms are narrower (DESIGNER_RULES).
+    * `unverified`: the answer names no source, so its origin cannot be traced.
+    * `sourced`: the answer names at least one source document (usually the company's own report).
+
+    `rules` (designer -> confidence, case-insensitive) overrides and extends DESIGNER_RULES.
+    """
+    key = " ".join(str(designer or "").split()).lower()
+    forced = {**DESIGNER_RULES, **(rules or {})}.get(key)
+    if forced:
+        return forced
+    return "sourced" if source_names else "unverified"
+
+
+def flatten_answer(a: dict[str, Any], role: str, fetched: str, rules: dict[str, str] | None = None) -> dict[str, Any]:
     lic = a.get("license") if isinstance(a.get("license"), dict) else {}
     srcs = a.get("sources") if isinstance(a.get("sources"), list) else []
+    names = "; ".join(str(s.get("name")) for s in srcs if isinstance(s, dict) and s.get("name")) or None
     return {
         "answer_id": int(a["id"]),
         "company_id": int(a["company_id"]),
@@ -112,7 +142,8 @@ def flatten_answer(a: dict[str, Any], role: str, fetched: str) -> dict[str, Any]
         "value_type": a.get("value_type"),
         "license_name": lic.get("name"),
         "license_abbreviation": lic.get("abbreviation"),
-        "source_names": "; ".join(str(s.get("name")) for s in srcs if isinstance(s, dict) and s.get("name")) or None,
+        "source_names": names,
+        "license_confidence": licence_confidence(a.get("metric_designer"), names, rules),
         "updated_at": a.get("updated_at"),
         "fetched": fetched,
     }
@@ -198,6 +229,19 @@ class WikiRateAnswers(_RateLimited):
         tmp.write_text(json.dumps(state, sort_keys=True, indent=1), encoding="utf-8")
         tmp.replace(p)
 
+    def designer_rules(self, home: DataHome) -> dict[str, str]:
+        """Optional `reference/wikirate_designers.csv` (`designer`, `confidence`): extends or overrides DESIGNER_RULES."""
+        path = home.reference / "wikirate_designers.csv"
+        if not path.exists():
+            return {}
+        df = pd.read_csv(path, dtype=str)
+        if not {"designer", "confidence"} <= set(df.columns):
+            raise SourceUnavailable(f"{self.name}: {path} needs designer and confidence columns")
+        bad = sorted(set(df["confidence"].dropna()) - set(CONFIDENCE_VALUES))
+        if bad:
+            raise SourceUnavailable(f"{self.name}: {path} has unknown confidence {bad}; use one of {list(CONFIDENCE_VALUES)}")
+        return {" ".join(str(d).split()).lower(): c for d, c in zip(df["designer"], df["confidence"], strict=True) if isinstance(d, str) and isinstance(c, str)}
+
     # ---- fetch ---------------------------------------------------------------------------------------------
     def fetch(self, home: DataHome, *, refresh: bool = False) -> list[Path]:
         creds = self.require(home)
@@ -280,10 +324,11 @@ class WikiRateAnswers(_RateLimited):
             raise SourceUnavailable(f"{self.name}: nothing fetched yet ({raw}); fetch first")
         roles = self.metric_roles(home)
         state = self._load_state(raw)
+        rules = self.designer_rules(home)
         rows = []
         for mid, page in self._iter_pages(raw, roles, state):
             fetched = state["metrics"][str(mid)].get("fetched") or ""
-            rows += [flatten_answer(a, roles[mid], fetched) for a in page]
+            rows += [flatten_answer(a, roles[mid], fetched, rules) for a in page]
         answers = pd.DataFrame(rows).drop_duplicates("answer_id") if rows else pd.DataFrame(columns=["answer_id", "company_id", "metric_id"])
 
         comp_path = raw / "companies.json.gz"
@@ -312,4 +357,4 @@ class WikiRateAnswers(_RateLimited):
         ]
 
 
-__all__ = ["DEFAULT_METRICS", "WikiRateAnswers", "flatten_answer", "parse_identifiers"]
+__all__ = ["CONFIDENCE_VALUES", "DEFAULT_METRICS", "DESIGNER_RULES", "WikiRateAnswers", "flatten_answer", "licence_confidence", "parse_identifiers"]
