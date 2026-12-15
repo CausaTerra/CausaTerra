@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "causaterra"
+version = "0.1.0.dev0"
+description = "Reusable causal and life-cycle sustainability research framework for carbon accounting, climate, GreenOps and LCSA."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "John Goyena Pardiñas", email = "pardinasjohnjohn@gmail.com" }]
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "scipy>=1.12",
+    "pyyaml>=6.0",
+    "pyarrow>=15.0",
+    "requests>=2.31",
+    "yfinance>=0.2.40",
+    "pdfplumber>=0.11",
+    "pypdf>=4.0",
+    "fonttools>=4.50",
+    "openpyxl>=3.1",
+    "tabulate>=0.9",
+    "jinja2>=3.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+xbrl = ["playwright>=1.45"]
+plot = ["matplotlib>=3.8"]
+
+[project.scripts]
+causaterra-run = "causaterra.cli:run_study_cli"
+causaterra-verify = "causaterra.cli:verify_manifest_cli"
+
+[project.entry-points."causaterra.adapters"]
+cdp_c65 = "causaterra.plugins.builtin:CDPC65Adapter"
+wrds_financials = "causaterra.plugins.builtin:WRDSFinancialsAdapter"
+ibes_outcomes = "causaterra.plugins.builtin:IBESOutcomesAdapter"
+trace_spreads = "causaterra.plugins.builtin:TRACESpreadsAdapter"
+reprisk_shocks = "causaterra.plugins.builtin:RepRiskShocksAdapter"
+basedosdados = "causaterra.plugins.builtin:BaseDosDadosAdapter"
+sbti_targets = "causaterra.plugins.free_sources:SBTiTargetsAdapter"
+public_enforcement = "causaterra.plugins.free_sources:PublicEnforcementAdapter"
+gdelt_controversy = "causaterra.plugins.free_sources:GDELTControversyAdapter"
+yfinance_earnings_history = "causaterra.plugins.free_sources:YFinanceEarningsHistoryAdapter"
+fred_synthetic_oas = "causaterra.plugins.free_sources:FREDSyntheticOASAdapter"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/causaterra"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

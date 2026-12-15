@@ -1,0 +1,23 @@
+# Nested layout: panel keys under `identifiers`, cohort rules under `stacked_did`.
+panel: "data/panel.csv"
+out_dir: "outputs"
+
+identifiers:
+  unit: "ticker"
+  time: "year"
+  sector: "sector"
+  cluster_primary: "jurisdiction"
+  cluster_secondary: "ticker"
+  bootstrap_cluster: "jurisdiction"
+
+stacked_did:
+  pre_window: 3
+  post_window: 2
+  bootstrap_reps: 999
+  seed: 42
+  treatment_col: "Regime"
+  binding_value: 2
+
+controls: ["ln_Assets", "roa"]
+analyses:
+  - {name: did, outcomes: [y]}

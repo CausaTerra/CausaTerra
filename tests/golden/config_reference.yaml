@@ -1,0 +1,36 @@
+# Golden configuration: quickstart synthetic panel (pre_window = 3)
+panel: "examples/synthetic_panel.csv"
+out_dir: "examples/outputs"
+
+identifiers:
+  unit: "ticker"
+  time: "year"
+  sector: "sector"
+  cluster_primary: "jurisdiction"
+  cluster_secondary: "ticker"
+  bootstrap_cluster: "jurisdiction"
+
+stacked_did:
+  pre_window: 3
+  post_window: 2
+  bootstrap_reps: 99
+  seed: 42
+  treatment_col: "Regime"
+  binding_value: 2
+  transitional_value: 1
+  exclude_transitional_controls: false
+
+controls: ["ln_Assets", "roa", "leverage", "capex_intensity", "tobins_q"]
+
+preset: "carbon_accounting"
+preset_options:
+  outcomes: ["CMW", "Delta_S3", "SpendShare_base", "CAR"]
+  event_study_outcomes: ["CMW", "Delta_S3", "SpendShare_base"]
+  market_outcomes: ["CoE_EP_proxy_t1", "TobinsQ_t1", "EqVol_t1"]
+  moderators: ["Assur_Reasonable", "Assur_Limited", "Assur_Engineering", "Assur_Big4", "upstream_hhi"]
+  heterogeneity: "HighPhysCarbon_ex_ante"
+  heterogeneity_label: "HighPhys"
+  iv_endog: ["CMW"]
+  iv_instruments: ["z_bartik_iv"]
+
+export_formats: ["csv", "md", "tex"]

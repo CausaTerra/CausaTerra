@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+dist/
+build/
+*.egg-info/
+examples/outputs/
+
+# Local planning notes (reference private study folders; never published)
+notes/
