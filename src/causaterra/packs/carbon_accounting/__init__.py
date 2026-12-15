@@ -7,6 +7,7 @@ Panel assembly (plain functions; a study calls them while building its panel):
   (S3_physical_matched), `mean_conversion_factor`
 - assurance: `assurance_indicators` (Assur_Reasonable / Limited / Big4 / Engineering)
 - exposure: `ex_ante_intensity_split` (HighPhysCarbon_ex_ante)
+- market_proxies: `add_market_proxies` (cost-of-equity, distance-to-default and ROA-dispersion proxies with t+1 leads)
 - open_answers: `open_wikirate_answers` (the `wikirate_answers` rows that may go into a public deposit)
 Regime coding is field-general: `causaterra.core.regime.code_regime`.
 
@@ -20,6 +21,7 @@ from causaterra.analyses.presets import register_preset
 from causaterra.packs.carbon_accounting import sources, tables
 from causaterra.packs.carbon_accounting.assurance import assurance_indicators
 from causaterra.packs.carbon_accounting.exposure import ex_ante_intensity_split
+from causaterra.packs.carbon_accounting.market_proxies import add_market_proxies
 from causaterra.packs.carbon_accounting.metrics import compute_cmw, compute_ln_assets, compute_measurement_wedge
 from causaterra.packs.carbon_accounting.open_answers import open_wikirate_answers
 from causaterra.packs.carbon_accounting.scope3 import (
@@ -31,6 +33,7 @@ from causaterra.packs.carbon_accounting.scope3 import (
 register_preset("carbon_accounting", tables)
 
 __all__ = [
+    "add_market_proxies",
     "assurance_indicators",
     "category_attrition_rate",
     "compute_cmw",

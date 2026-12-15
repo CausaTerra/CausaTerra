@@ -110,6 +110,7 @@ def _load() -> None:
     import causaterra.warehouse.wikirate  # noqa: F401
     import causaterra.warehouse.nzdpu  # noqa: F401
     import causaterra.warehouse.osi  # noqa: F401
+    import causaterra.warehouse.fred_rates  # noqa: F401
 
 
 def list_sources() -> list[str]:
