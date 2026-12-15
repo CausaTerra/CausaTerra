@@ -1,8 +1,28 @@
 # CausaTerra
 
-An open data home and research pipeline for four fields: **carbon accounting, climate, GreenOps, and life cycle sustainability assessment (LCSA)**.
+An open, multi-scale sustainability data warehouse and evaluation engine. It links four scales of analysis through shared open identifiers and a common provenance layer:
+
+| Scale | Field | Typical unit | Typical method |
+|---|---|---|---|
+| Corporate | **Carbon accounting** | firm-year | panel causal inference (DiD, IV) |
+| Physical / geospatial | **Climate** | facility-year, asset-year | exposure and shock designs, spatial inference |
+| Operational / digital | **GreenOps** | service-day, region-hour | high-frequency rollups, reversible interventions |
+| Value chain | **Life cycle sustainability assessment (LCSA)** | product, sector | input-output (Leontief) and multi-criteria analysis |
+
+These fields are not one discipline and do not all run difference-in-differences. What they share is the data and the pitfalls: the same registries, grid and emission-factor tables, and the same cross-scale errors (look-ahead in ownership links, averaged ratios, spend-driven co-movement). CausaTerra handles those once, in one place.
 
 CausaTerra fetches free and open-access data, links it by standard identifiers, assembles analysis panels, derives the field's variables, and runs the estimators, recording the provenance of every number. It is built for researchers without institutional or paid data access (WRDS, Bloomberg, Refinitiv, CDP, I/B/E/S): one pipeline replaces the collection scripts each study would otherwise write by hand.
+
+**Maturity.** Depth differs by field, and the table says so plainly:
+
+| Pack | State |
+|---|---|
+| `carbon_accounting` | Implemented and regression-tested (sources, derivations, 13 golden tables) |
+| `lcsa` | Planned (`v0.3.0`): Leontief/MRIO engine, fixed-reference TOPSIS, SMAA |
+| `climate` | Planned (`v0.4.0`): facility hazard exposure, continuous-dose DiD, spatial SEs |
+| `greenops` | Planned (`v0.5.0`): SCI, grid-intensity wedge, GenAI query carbon and water |
+
+The shared core (entity spine, rollups, licence tracking, provenance, `StudySpec` v2) is field-agnostic and already runs non-carbon panels, cross-sectional studies and continuous-dose designs.
 
 ```text
 free and open sources ──► data home ──► panel assembly ──► study extract ──► estimators ──► tables + provenance
