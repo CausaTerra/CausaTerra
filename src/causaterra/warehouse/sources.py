@@ -104,6 +104,7 @@ def _load() -> None:
     import causaterra.packs  # noqa: F401  (packs register their sources on import)
     import causaterra.warehouse.spine  # noqa: F401  (shared entity-spine sources)
     import causaterra.warehouse.wikidata  # noqa: F401
+    import causaterra.warehouse.filings  # noqa: F401
 
 
 def list_sources() -> list[str]:

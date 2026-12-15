@@ -24,6 +24,13 @@ def get_json(url: str, *, timeout: float = 30, headers: dict[str, str] | None = 
         return json.loads(resp.read().decode("utf-8"))
 
 
+def get_bytes(url: str, *, timeout: float = 60, headers: dict[str, str] | None = None) -> bytes:
+    """Raw response body, so a source can store exactly what the provider sent."""
+    req = urllib.request.Request(url, headers={"User-Agent": user_agent(), **(headers or {})})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
 def post_json(
     url: str, payload: Any, *, timeout: float = 30, headers: dict[str, str] | None = None
 ) -> Any:
@@ -52,4 +59,4 @@ def download(url: str, dest: Path, *, min_bytes: int = 1, refresh: bool = False,
     return dest
 
 
-__all__ = ["download", "get_json", "post_json", "user_agent"]
+__all__ = ["download", "get_bytes", "get_json", "post_json", "user_agent"]
