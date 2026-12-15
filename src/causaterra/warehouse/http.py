@@ -24,6 +24,20 @@ def get_json(url: str, *, timeout: float = 30, headers: dict[str, str] | None = 
         return json.loads(resp.read().decode("utf-8"))
 
 
+def post_json(
+    url: str, payload: Any, *, timeout: float = 30, headers: dict[str, str] | None = None
+) -> Any:
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        method="POST",
+        headers={"User-Agent": user_agent(), "Content-Type": "application/json", **(headers or {})},
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
 def download(url: str, dest: Path, *, min_bytes: int = 1, refresh: bool = False, timeout: float = 120) -> Path:
     """Download `url` to `dest` unless a file of at least `min_bytes` is already there."""
     if not refresh and dest.exists() and dest.stat().st_size >= min_bytes:
@@ -38,4 +52,4 @@ def download(url: str, dest: Path, *, min_bytes: int = 1, refresh: bool = False,
     return dest
 
 
-__all__ = ["download", "get_json", "user_agent"]
+__all__ = ["download", "get_json", "post_json", "user_agent"]
