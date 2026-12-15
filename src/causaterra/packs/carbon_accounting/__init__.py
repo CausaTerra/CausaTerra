@@ -7,6 +7,7 @@ Panel assembly (plain functions; a study calls them while building its panel):
   (S3_physical_matched), `mean_conversion_factor`
 - assurance: `assurance_indicators` (Assur_Reasonable / Limited / Big4 / Engineering)
 - exposure: `ex_ante_intensity_split` (HighPhysCarbon_ex_ante)
+- open_answers: `open_wikirate_answers` (the `wikirate_answers` rows that may go into a public deposit)
 Regime coding is field-general: `causaterra.core.regime.code_regime`.
 
 Metrics (registered; computed by a study for the columns it uses):
@@ -20,6 +21,7 @@ from causaterra.packs.carbon_accounting import sources, tables
 from causaterra.packs.carbon_accounting.assurance import assurance_indicators
 from causaterra.packs.carbon_accounting.exposure import ex_ante_intensity_split
 from causaterra.packs.carbon_accounting.metrics import compute_cmw, compute_ln_assets, compute_measurement_wedge
+from causaterra.packs.carbon_accounting.open_answers import open_wikirate_answers
 from causaterra.packs.carbon_accounting.scope3 import (
     category_attrition_rate,
     mean_conversion_factor,
@@ -36,6 +38,7 @@ __all__ = [
     "compute_measurement_wedge",
     "ex_ante_intensity_split",
     "mean_conversion_factor",
+    "open_wikirate_answers",
     "physical_scope3_benchmark",
     "sources",
     "tables",
