@@ -28,6 +28,9 @@ ATOL = 1e-10
 # tolerance, so they cannot reproduce to 1e-9 across scipy/numpy builds.
 ITERATIVE_TABLES = {"heckman"}
 ITERATIVE_RTOL = 1e-6
+# t = coef/se for a numerically-zero coefficient (se floored at 1e-8) is pure
+# noise whose sign flips between BLAS builds; allow an absolute slack there.
+T_STAT_ATOL = 1e-3
 
 PARAMS = [(case, p) for case in CASES for p in sorted(out_dir(case).glob("*.csv"))]
 
@@ -63,7 +66,7 @@ def test_table_matches_golden(case, golden_path, current_tables):
             np.testing.assert_allclose(
                 a.to_numpy(dtype=float), e.to_numpy(dtype=float),
                 rtol=ITERATIVE_RTOL if name in ITERATIVE_TABLES else RTOL,
-                atol=ATOL, equal_nan=True,
+                atol=T_STAT_ATOL if col == "t_stat" else ATOL, equal_nan=True,
                 err_msg=f"{case}/{name}.{col} drifted from the reference",
             )
         else:

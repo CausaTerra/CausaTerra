@@ -191,7 +191,19 @@ def fit_heckman_selection(
     ll_null = float(np.sum(y_s * np.log(max(p_bar, 1e-9)) + (1.0 - y_s) * np.log(max(1.0 - p_bar, 1e-9))))
     ll_full = -_probit_nll(opt.x) + 1e-4 * float(np.sum(opt.x ** 2))
     pseudo_r2 = 1.0 - (ll_full / ll_null) if ll_null < 0 else np.nan
-    se_peer = float(np.sqrt(max(opt.hess_inv[1, 1], 1e-12))) if hasattr(opt, "hess_inv") else np.nan
+    # Exact observed Hessian of the penalised probit NLL (not BFGS's running
+    # `hess_inv` approximation, which depends on the optimiser path and so
+    # drifts across scipy/BLAS builds). With q = 2y-1 and z = q*xb, the NLL's
+    # second derivative in xb is lam*(lam+z), lam = phi(z)/Phi(z); the ridge
+    # term 1e-4*sum(b^2) contributes 2e-4*I.
+    q = 2.0 * y_s - 1.0
+    z_q = q * xb_hat
+    lam = stats.norm.pdf(z_q) / np.clip(stats.norm.cdf(z_q), 1e-12, 1.0)
+    hess = (X * (lam * (lam + z_q))[:, None]).T @ X + 2e-4 * np.eye(X.shape[1])
+    try:
+        se_peer = float(np.sqrt(np.linalg.inv(hess)[1, 1]))
+    except np.linalg.LinAlgError:
+        se_peer = np.nan
     peer_z = float(opt.x[1] / se_peer) if np.isfinite(se_peer) and se_peer > 0 else np.nan
 
     second = fit_twoway_fe_ols(
