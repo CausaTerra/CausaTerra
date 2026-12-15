@@ -121,6 +121,11 @@ The pack also derives the carbon-accounting variables while a study builds its p
 | `physical_scope3_benchmark(panel, multipliers=...)` | `S3_physical_matched`: energy × factor + Scope 1 × upstream multiplier |
 | `category_attrition_rate(categories)` | `CAR`: share of last year's Scope 3 categories dropped |
 | `assurance_indicators(panel)` | `Assur_Reasonable`, `Assur_Limited`, `Assur_Big4`, `Assur_Engineering` |
+| `add_market_proxies(panel, rf)` | Cost-of-equity, distance-to-default and ROA-dispersion proxies, with t+1 leads (risk-free rate from `us_treasury_10y`) |
+| `jurisdiction_grid_intensity(table, areas)` | Grid intensity by jurisdiction and year from `ember_yearly_electricity` |
+| `link_nger_firms(corporations, universe)` | NGER energy and Scope 1 and 2 per firm-year, linked by ABN or unique exact name |
+| `reit_floor_area(tickers, pdf_dir=, esef_dir=)` | Candidate REIT floor areas (m2) read from staged reports |
+| `open_wikirate_answers(answers)` | The `wikirate_answers` rows that may go into a public deposit (see the table below) |
 
 `assurance_indicators(match="word")` uses word-boundary matching, which avoids false positives such as "ey" in "survey" (the default substring rule keeps earlier results reproducible).
 
@@ -155,6 +160,13 @@ Carbon-accounting sources so far:
 | `public_enforcement` | US EPA ECHO & UK Environment Agency enforcement registers (`Shock_t1`) | API, `--universe` (`open`) |
 | `gdelt_controversy` | GDELT DOC 2.0 / BigQuery GKG environmental media salience (`Shock_gdelt_t1`) | API, `--universe` (`open`) |
 | `yfinance_earnings_history` | Historical quarterly actual vs. consensus EPS surprise (`Disp_eps_surprise_t1`) | API, `--universe` (`fetch_only`) |
+| `wikirate_answers` | WikiRate answers (GRI, SBTi, Net Zero Tracker, Commons, GreenDex) with a per-row `license_confidence` (`sourced`, `label_trusted`, `unverified`, `upstream_restricted`); WikiRate's CC BY label covers its hosting, not upstream terms | API (`open`, filter with `open_wikirate_answers`) |
+| `nzdpu_emissions` | NZDPU company emissions; its terms are non-commercial with no bulk export, so it stays local | API, `--universe` (`fetch_only`) |
+| `osi_emissions` | Open Sustainability Index emissions (CC BY-SA 4.0); needs your own `OSI_API_KEY`; not yet run live | API, `--universe` (`open`) |
+| `us_treasury_10y` | FRED DGS10 annual mean of the 10-year Treasury yield; needs your own `FRED_API_KEY`; carries FRED's required notice | API (`open`) |
+| `ember_yearly_electricity` | Ember yearly electricity data, total generation, CC BY 4.0 | downloaded |
+| `au_nger_registered_corporations` | Clean Energy Regulator NGER by registered corporation, 2018-19 onwards, CC BY 4.0 | downloaded |
+| `climate_trace_facilities` | Climate TRACE v6 asset-level emissions for the universe's countries; rows with `external_terms` come from external datasets | API, `--universe` (`open`) |
 
 Staged sources name the file they need and where to get it when it is missing.
 
