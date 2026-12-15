@@ -6,6 +6,7 @@ offline and deterministic; the companyfacts shape follows the live SEC API.
 from __future__ import annotations
 
 import json
+import urllib.parse
 import urllib.error
 
 import pandas as pd
@@ -245,3 +246,231 @@ def test_mid_run_failure_resumes(tmp_path, monkeypatch):
     assert (home.raw("sec_edgar_facts") / "CIK0000320193.json").exists()
     state["fail"] = False
     assert ingest(home, ["sec_edgar_facts"], universe=UNIVERSE) == {"sec_edgar_facts": "ok"}
+
+
+# =========================================================================== UK Companies House
+import base64  # noqa: E402
+
+from causaterra.warehouse.filings import (  # noqa: E402
+    UKCompaniesHouseAccounts,
+    aggregate_versions,
+    ch_basic_auth,
+    clean_company_number,
+    parse_ixbrl_observations,
+)
+
+CH_KEY = "test-key-123"
+CH_AUTH = "Basic " + base64.b64encode(f"{CH_KEY}:".encode()).decode()
+
+
+def ixbrl_doc(*, fixed=1000, current=500, revenue="2,000", profit="300", loss=False, prior_fixed=900, assets_direct=None):
+    contexts = """
+    <xbrli:context id="d2021"><xbrli:entity><xbrli:identifier scheme="x">1</xbrli:identifier></xbrli:entity>
+      <xbrli:period><xbrli:startDate>2021-01-01</xbrli:startDate><xbrli:endDate>2021-12-31</xbrli:endDate></xbrli:period></xbrli:context>
+    <xbrli:context id="d2020"><xbrli:entity><xbrli:identifier scheme="x">1</xbrli:identifier></xbrli:entity>
+      <xbrli:period><xbrli:startDate>2020-01-01</xbrli:startDate><xbrli:endDate>2020-12-31</xbrli:endDate></xbrli:period></xbrli:context>
+    <xbrli:context id="i2021"><xbrli:entity><xbrli:identifier scheme="x">1</xbrli:identifier></xbrli:entity>
+      <xbrli:period><xbrli:instant>2021-12-31</xbrli:instant></xbrli:period></xbrli:context>
+    <xbrli:context id="i2020"><xbrli:entity><xbrli:identifier scheme="x">1</xbrli:identifier></xbrli:entity>
+      <xbrli:period><xbrli:instant>2020-12-31</xbrli:instant></xbrli:period></xbrli:context>
+    <xbrli:context id="seg"><xbrli:entity><xbrli:identifier scheme="x">1</xbrli:identifier>
+      <xbrli:segment><xbrldi:explicitMember dimension="core:Dim">core:Member</xbrldi:explicitMember></xbrli:segment></xbrli:entity>
+      <xbrli:period><xbrli:startDate>2021-01-01</xbrli:startDate><xbrli:endDate>2021-12-31</xbrli:endDate></xbrli:period></xbrli:context>
+    <xbrli:context id="q4"><xbrli:entity><xbrli:identifier scheme="x">1</xbrli:identifier></xbrli:entity>
+      <xbrli:period><xbrli:startDate>2021-10-01</xbrli:startDate><xbrli:endDate>2021-12-31</xbrli:endDate></xbrli:period></xbrli:context>
+    <xbrli:unit id="GBP"><xbrli:measure>iso4217:GBP</xbrli:measure></xbrli:unit>
+    <xbrli:unit id="pure"><xbrli:measure>xbrli:pure</xbrli:measure></xbrli:unit>"""
+    nf = lambda n, c, v, extra="": f'<ix:nonFraction name="{n}" contextRef="{c}" unitRef="GBP" scale="3" {extra}>{v}</ix:nonFraction>'  # noqa: E731
+    sign = 'sign="-"' if loss else ""
+    body = [
+        nf("core:FixedAssets", "i2021", f"{fixed:,}"),
+        nf("core:CurrentAssets", "i2021", f"{current:,}"),
+        nf("core:FixedAssets", "i2020", f"{prior_fixed:,}"),
+        nf("core:CurrentAssets", "i2020", "300"),
+        nf("core:Turnover", "d2021", revenue),
+        nf("core:ProfitLoss", "d2021", profit, sign),
+        nf("core:ProfitLoss", "d2020", "0", 'format="ixt:zerodash"'),
+        nf("core:ProfitLoss", "seg", "777"),  # dimensional: ignored
+        nf("core:Turnover", "q4", "555"),  # a quarter: ignored
+        '<ix:nonFraction name="core:Ratio" contextRef="d2021" unitRef="pure" scale="0">12</ix:nonFraction>',
+    ]
+    if assets_direct is not None:
+        body.append(nf("ifrs-full:Assets", "i2021", f"{assets_direct:,}"))
+    return (
+        '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:ix="http://www.xbrl.org/2013/inlineXBRL" '
+        'xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:core="c"><body>'
+        f"<ix:header><ix:resources>{contexts}</ix:resources></ix:header><p>" + "".join(body) + "</p></body></html>"
+    ).encode()
+
+
+def test_company_number_and_auth_helpers():
+    assert clean_company_number("1833679") == "01833679" and clean_company_number(" sc123456 ") == "SC123456"
+    assert clean_company_number("NI12345") == "NI012345" and clean_company_number("n/a") is None
+    assert clean_company_number(None) is None
+    assert ch_basic_auth("k") == "Basic " + base64.b64encode(b"k:").decode()
+
+
+def test_parse_ixbrl_scales_derives_assets_and_skips_dimensional_and_short_periods():
+    rows = parse_ixbrl_observations(ixbrl_doc())
+    by = {(r["concept"], r["period_end"]): r for r in rows}
+    a21, a20 = by[("total_assets", "2021-12-31")], by[("total_assets", "2020-12-31")]
+    assert a21["value"] == 1_500_000.0 and a21["derived"] and a21["unit"] == "GBP" and a21["tag"] == "FixedAssets+CurrentAssets"
+    assert a20["value"] == 1_200_000.0  # comparative period is kept: it is the later-restatement signal
+    assert by[("total_revenue", "2021-12-31")]["value"] == 2_000_000.0  # not the 555 quarter
+    assert by[("net_income", "2021-12-31")]["value"] == 300_000.0  # not the 777 dimensional fact
+    assert by[("net_income", "2020-12-31")]["value"] == 0.0  # ixt:zerodash
+    assert not [r for r in rows if r["unit"] == "PURE"]
+
+
+def test_parse_ixbrl_negative_sign_and_direct_assets_win_over_derivation():
+    rows = parse_ixbrl_observations(ixbrl_doc(loss=True, assets_direct=9_000))
+    by = {(r["concept"], r["period_end"]): r for r in rows}
+    assert by[("net_income", "2021-12-31")]["value"] == -300_000.0
+    a = by[("total_assets", "2021-12-31")]
+    assert a["value"] == 9_000_000.0 and not a["derived"] and a["taxonomy"] == "ifrs-full"
+    assert parse_ixbrl_observations(b"<html><body>no facts</body></html>") == []
+
+
+def test_aggregate_versions_first_latest_and_restatement():
+    def o(doc, filed, value, end="2021-12-31"):
+        return {"firm_id": "F", "concept": "total_assets", "period_end": end, "unit": "GBP", "taxonomy": "derived",
+                "tag": "t", "derived": True, "value": value, "filed": filed, "form": "AA", "doc_id": doc}
+
+    out = aggregate_versions(pd.DataFrame([o("b", "2023-03-01", 110.0), o("a", "2022-03-01", 100.0),
+                                           o("c", "2023-03-01", 110.0, end="2022-12-31")]))
+    r = out[out.period_end == "2021-12-31"].iloc[0]
+    assert (r["value_first"], r["filed_first"], r["value_latest"], r["filed_latest"], r["n_values"]) == (
+        100.0, "2022-03-01", 110.0, "2023-03-01", 2)
+    assert out[out.period_end == "2022-12-31"].iloc[0]["n_values"] == 1
+
+
+# ---- source ---------------------------------------------------------------------------------
+DOC_URL = "https://document-api.company-information.service.gov.uk/document/{}"
+HISTORY = [
+    {"transaction_id": "T22", "date": "2022-03-01", "type": "AA", "category": "accounts",
+     "description_values": {"made_up_date": "2021-12-31"}, "links": {"document_metadata": DOC_URL.format("D22")}},
+    {"transaction_id": "T23", "date": "2023-03-01", "type": "AA", "category": "accounts",
+     "description_values": {"made_up_date": "2022-12-31"}, "links": {"document_metadata": DOC_URL.format("D23")}},
+    {"transaction_id": "T08", "date": "2008-03-01", "type": "AA", "category": "accounts",
+     "description_values": {"made_up_date": "2007-12-31"}, "links": {"document_metadata": DOC_URL.format("D08")}},
+]
+
+
+def fake_ch(calls, *, status=None):
+    docs = {"D22": ixbrl_doc(prior_fixed=900), "D23": ixbrl_doc(fixed=1100, prior_fixed=950)}  # D23 restates 2021 comparative
+
+    def get_json(url, *, timeout=30, headers=None):
+        calls.append(url)
+        assert (headers or {}).get("Authorization") == CH_AUTH
+        if status:
+            raise urllib.error.HTTPError(url, status, "x", {}, None)
+        if "/search/companies" in url:
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["q"][0]
+            if q == "Twin Ltd":
+                return {"items": [{"title": "TWIN LIMITED", "company_number": "111", "company_status": "active"},
+                                  {"title": "Twin Ltd", "company_number": "222", "company_status": "active"}]}
+            return {"items": [{"title": "Vodafone Group Public Limited Company", "company_number": "01833679", "company_status": "active"},
+                              {"title": "Vodafone Group Services Ltd", "company_number": "03802001", "company_status": "active"}]}
+        if "/company/01833679/filing-history" in url:
+            start = int(urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["start_index"][0])
+            return {"items": HISTORY[start:start + 2], "total_count": 3, "start_index": start}
+        if "/company/" in url:
+            return None  # 404 handled by caller below
+        did = url.rsplit("/", 1)[-1]
+        if did in docs:
+            return {"resources": {"application/xhtml+xml": {}, "application/pdf": {}}}
+        return {"resources": {"application/pdf": {}}}  # old scanned filing: no iXBRL
+
+    def get_bytes(url, *, timeout=60, headers=None):
+        calls.append(url)
+        assert (headers or {}).get("Authorization") == CH_AUTH and headers["Accept"] == "application/xhtml+xml"
+        return docs[url.split("/document/")[1].split("/")[0]]
+
+    return get_json, get_bytes
+
+
+CH_UNIVERSE = pd.DataFrame(
+    {
+        "firm_id": ["F_CN", "F_GLEIF", "F_NAME", "F_TWIN", "F_NOPE"],
+        "company_number": ["1833679", None, None, None, None],
+        "name": [None, None, "Vodafone Group Public Limited Company", "Twin Ltd", None],
+    }
+)
+
+
+@pytest.fixture
+def ch_env(monkeypatch):
+    monkeypatch.setattr(UKCompaniesHouseAccounts, "min_interval", 0.0)
+    monkeypatch.setenv("COMPANIES_HOUSE_API_KEY", CH_KEY)
+
+
+def test_ch_registered_scoped_needs_key(tmp_path, monkeypatch):
+    s = get_source("uk_ch_accounts")
+    assert s.tier == "scoped" and s.credentials == ("COMPANIES_HOUSE_API_KEY",) and s.licence == "OGL-3.0"
+    monkeypatch.delenv("COMPANIES_HOUSE_API_KEY", raising=False)
+    calls: list[str] = []
+    gj, gb = fake_ch(calls)
+    monkeypatch.setattr(wh_http, "get_json", gj)
+    status = ingest(DataHome(tmp_path), ["uk_ch_accounts"], universe=CH_UNIVERSE)["uk_ch_accounts"]
+    assert status.startswith("unavailable") and "COMPANIES_HOUSE_API_KEY" in status and calls == []
+
+
+def test_ch_fetch_build_end_to_end(tmp_path, ch_env, monkeypatch):
+    calls: list[str] = []
+    gj, gb = fake_ch(calls)
+    monkeypatch.setattr(wh_http, "get_json", gj)
+    monkeypatch.setattr(wh_http, "get_bytes", gb)
+    home = DataHome(tmp_path)
+    # A firm resolved earlier by the GLEIF source: its Companies House number is reused, no search needed.
+    write = pd.DataFrame({"firm_id": ["F_GLEIF"], "registry_authority_id": ["RA000585"], "registry_entity_id": ["1833679"]})
+    write.to_parquet(home.processed / "gleif_lei.parquet")
+    assert ingest(home, ["uk_ch_accounts"], universe=CH_UNIVERSE) == {"uk_ch_accounts": "ok"}
+
+    cw = pd.read_parquet(home.processed / "uk_ch_crosswalk.parquet").set_index("firm_id")
+    assert cw.loc["F_CN", "match"] == "company_number" and cw.loc["F_CN", "company_number"] == "01833679"
+    assert cw.loc["F_GLEIF", "match"] == "gleif_registry"
+    assert cw.loc["F_NAME", "match"] == "name_exact" and cw.loc["F_NAME", "company_number"] == "01833679"
+    assert cw.loc["F_TWIN", "match"] == "ambiguous" and pd.isna(cw.loc["F_TWIN", "company_number"])
+    assert cw.loc["F_NOPE", "match"] == "unmatched"
+
+    f = pd.read_parquet(home.processed / "uk_ch_accounts_facts.parquet")
+    assert set(f["firm_id"]) == {"F_CN", "F_GLEIF", "F_NAME"}  # one company, three firms pointing at it
+    a21 = f[(f.firm_id == "F_CN") & (f.concept == "total_assets") & (f.period_end == "2021-12-31")].iloc[0]
+    # FY2021 as filed in 2022 (1,000+500)k, restated as a comparative in the 2023 filing ... fixed assets unchanged (i2021 in D23 = 1,100)
+    assert a21["value_first"] == 1_500_000.0 and a21["filed_first"] == "2022-03-01"
+    assert a21["value_latest"] == 1_600_000.0 and a21["filed_latest"] == "2023-03-01" and a21["n_values"] == 2
+
+    assert ("uk_ch_accounts" in home.catalog()) and any(
+        k.endswith(".xhtml") for k in home.catalog()["uk_ch_accounts"]["fetch"]["files"])
+    firms = home.read_entity("firms").set_index("firm_id")
+    assert firms.loc["F_CN", "company_number"] == "01833679"
+    # 2007 accounts are before year_min: neither metadata nor document is requested
+    assert not [c for c in calls if "D08" in c]
+
+
+def test_ch_pagination_resume_and_refresh_and_offline_build(tmp_path, ch_env, monkeypatch):
+    calls: list[str] = []
+    gj, gb = fake_ch(calls)
+    monkeypatch.setattr(wh_http, "get_json", gj)
+    monkeypatch.setattr(wh_http, "get_bytes", gb)
+    home = DataHome(tmp_path)
+    uni = CH_UNIVERSE.iloc[:1]
+    ingest(home, ["uk_ch_accounts"], universe=uni)
+    pages = [c for c in calls if "filing-history" in c]
+    assert len(pages) == 2  # total_count 3 served two at a time
+    n = len(calls)
+    ingest(home, ["uk_ch_accounts"], universe=uni)
+    assert len(calls) == n  # everything cached
+    ingest(home, ["uk_ch_accounts"], universe=uni, refresh=True)
+    assert len(calls) == 2 * n
+    (home.processed / "uk_ch_accounts_facts.parquet").unlink()
+    assert ingest(home, ["uk_ch_accounts"], fetch=False) == {"uk_ch_accounts": "ok"}
+    assert len(calls) == 2 * n and (home.processed / "uk_ch_accounts_facts.parquet").exists()
+
+
+@pytest.mark.parametrize("code,hint", [(401, "COMPANIES_HOUSE_API_KEY"), (429, "600 requests")])
+def test_ch_http_errors_are_reported(tmp_path, ch_env, monkeypatch, code, hint):
+    gj, gb = fake_ch([], status=code)
+    monkeypatch.setattr(wh_http, "get_json", gj)
+    status = ingest(DataHome(tmp_path), ["uk_ch_accounts"], universe=CH_UNIVERSE)["uk_ch_accounts"]
+    assert status.startswith("unavailable") and str(code) in status and hint in status

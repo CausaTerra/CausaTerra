@@ -7,6 +7,7 @@ skip files already present (unless refreshed) and never leave partial files behi
 from __future__ import annotations
 
 import json
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -24,10 +25,24 @@ def get_json(url: str, *, timeout: float = 30, headers: dict[str, str] | None = 
         return json.loads(resp.read().decode("utf-8"))
 
 
+class _DropAuthOnCrossHostRedirect(urllib.request.HTTPRedirectHandler):
+    """Never forward credentials to a different host (e.g. a pre-signed storage URL after an API redirect)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlsplit(newurl).netloc != urllib.parse.urlsplit(req.full_url).netloc:
+            for name in [h for h in new.headers if h.lower() == "authorization"]:
+                del new.headers[name]
+            for name in [h for h in new.unredirected_hdrs if h.lower() == "authorization"]:
+                del new.unredirected_hdrs[name]
+        return new
+
+
 def get_bytes(url: str, *, timeout: float = 60, headers: dict[str, str] | None = None) -> bytes:
     """Raw response body, so a source can store exactly what the provider sent."""
     req = urllib.request.Request(url, headers={"User-Agent": user_agent(), **(headers or {})})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    opener = urllib.request.build_opener(_DropAuthOnCrossHostRedirect)
+    with opener.open(req, timeout=timeout) as resp:
         return resp.read()
 
 
