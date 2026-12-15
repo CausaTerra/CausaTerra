@@ -219,6 +219,7 @@ Carbon-accounting sources so far:
 | `yfinance_earnings_history` | Historical quarterly actual vs. consensus EPS surprise (`Disp_eps_surprise_t1`) | API, `--universe` (`fetch_only`) |
 | `yfinance_financials` | Yahoo Finance annual statements and prices: assets, debt, equity, income, capex, R&D, market cap, Tobin's Q, equity volatility per firm-year | API, `--universe` (`fetch_only`) |
 | `kr_dart_financials` | Korea's Open DART: key accounts of annual reports of listed companies (assets, liabilities, equity, revenue, operating and net income), first-reported and latest values; needs your own `DART_API_KEY`; run live for four large firms | API (`fetch_only`) |
+| `no_brreg_accounts` | Norway's Brønnøysund Register Centre: unit record (organisation form, NACE, employees, group, bankruptcy) and key figures of the last three years of annual accounts, consolidated and company, in the filing currency; no key needed | API (`open`, NLOD) |
 | `wikirate_answers` | WikiRate answers (GRI, SBTi, Net Zero Tracker, Commons, GreenDex) with a per-row `license_confidence` (`sourced`, `label_trusted`, `unverified`, `upstream_restricted`); WikiRate's CC BY label covers its hosting, not upstream terms | API (`open`, filter with `open_wikirate_answers`) |
 | `nzdpu_emissions` | NZDPU company emissions; its terms are non-commercial with no bulk export, so it stays local | API, `--universe` (`fetch_only`) |
 | `osi_emissions` | Open Sustainability Index emissions (CC BY-SA 4.0); needs your own `OSI_API_KEY`; not yet run live | API, `--universe` (`open`) |

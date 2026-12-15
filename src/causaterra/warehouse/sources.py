@@ -116,6 +116,7 @@ def _load() -> None:
     import causaterra.warehouse.climate_trace  # noqa: F401
     import causaterra.warehouse.yfinance_financials  # noqa: F401
     import causaterra.warehouse.dart  # noqa: F401
+    import causaterra.warehouse.brreg  # noqa: F401
 
 
 def list_sources() -> list[str]:
