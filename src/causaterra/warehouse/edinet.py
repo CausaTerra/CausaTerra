@@ -274,7 +274,7 @@ class JPEDINETSummary(_RateLimited):
         except urllib.error.HTTPError as exc:
             if exc.code == 404 and path.startswith("/documents/"):
                 raise
-            hint = {429: "rate limited", 401: "check the API key", 403: "check the API key"}.get(exc.code, "server error")
+            hint = {429: "rate limited", 402: "payment or quota required: check the Felo plan or credits", 401: "check the API key", 403: "check the API key"}.get(exc.code, "server error")
             raise SourceUnavailable(f"{self.name}: HTTP {exc.code} ({hint}); stopped, {saved}; re-run to resume") from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise SourceUnavailable(f"{self.name}: request failed ({type(exc).__name__}); stopped, {saved}; re-run to resume") from exc

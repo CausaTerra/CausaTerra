@@ -216,12 +216,12 @@ def test_full_run_archive_documents_facts_and_no_key_on_disk(tmp_path, monkeypat
     assert not any(KEY in p.read_text(encoding="utf-8", errors="ignore") for p in home.root.rglob("*") if p.suffix in {".json", ".csv"})
 
 
-@pytest.mark.parametrize("code", [429, 503])
+@pytest.mark.parametrize("code", [429, 503, 402])
 def test_rate_limit_stops_the_run_with_progress_saved_and_next_run_resumes(tmp_path, monkeypatch, code):
     home = DataHome(tmp_path)
     first = Server(fail_on=4, fail_code=code)  # days 1-3 succeed, the 4th request is refused
     status = run(home, first, monkeypatch)
-    assert status.startswith("unavailable") and str(code) in status and "3 new days saved" in status and "re-run" in status and KEY not in status
+    assert status.startswith("unavailable") and str(code) in status and ("quota" in status or code != 402) and "3 new days saved" in status and "re-run" in status and KEY not in status
     assert len(first.calls) == 4  # stopped at once: no retry, no sleeping
     raw = home.raw("jp_edinet_summary")
     assert sorted(p.name for p in (raw / "days").glob("*.gz")) == [f"{d}.json.gz" for d in DAYS[:3]]

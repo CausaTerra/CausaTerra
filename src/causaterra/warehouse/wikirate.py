@@ -162,7 +162,7 @@ class WikiRateAnswers(_RateLimited):
         try:
             body, hdr = http.get_with_headers(url, timeout=120, headers=headers)
         except urllib.error.HTTPError as exc:
-            hint = {429: "rate limited", 401: "check WIKIRATE_API_KEY and WIKIRATE_PUBLISHABLE_KEY", 403: "check both keys"}.get(exc.code, "server error")
+            hint = {429: "rate limited", 402: "payment or quota required", 401: "check WIKIRATE_API_KEY and WIKIRATE_PUBLISHABLE_KEY", 403: "check both keys"}.get(exc.code, "server error")
             raise SourceUnavailable(f"{self.name}: HTTP {exc.code} ({hint}); stopped, {saved}; re-run to resume") from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise SourceUnavailable(f"{self.name}: request failed ({type(exc).__name__}); stopped, {saved}; re-run to resume") from exc
