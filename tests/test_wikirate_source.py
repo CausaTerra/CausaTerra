@@ -108,7 +108,9 @@ def test_license_confidence_rules():
     from causaterra.warehouse.wikirate import licence_confidence as lc
 
     assert lc("Global Reporting Initiative", "Annual Report 2019") == "sourced"
-    assert lc("Commons", None) == "unverified" and lc("GreenDex", "") == "unverified"
+    assert lc("Commons", None) == "label_trusted" and lc("GreenDex", "") == "label_trusted"  # decision 2026-12-16
+    assert lc("Some New Designer", None) == "unverified"
+    assert lc("Commons", "x", {"commons": "unverified"}) == "unverified"  # a designers-file entry reverses the decision
     nzt = "Net Zero Tracker"
     assert lc(nzt, "Net Zero Tracker Dataset 12/2024 snapshot") == "upstream_restricted"  # December 2024: may be CC BY-NC
     assert lc(nzt, "Net Zero Tracker Dataset 01/2024 snapshot") == "sourced" and lc(nzt, "Net Zero Tracker Dataset 12/2022 snapshot") == "sourced"

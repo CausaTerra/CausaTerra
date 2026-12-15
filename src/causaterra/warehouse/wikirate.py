@@ -15,7 +15,8 @@ To add or change metrics, put a `wikirate_metrics.csv` (columns `metric_id`, opt
 `reference/` folder; its ids are added to the defaults.
 
 The CC BY label on a row is WikiRate's, not the original publisher's, so every row also carries `license_confidence`:
-`sourced` (the answer names a source document), `unverified` (no source named, origin untraceable) or
+`sourced` (the answer names a source document), `label_trusted` (Commons and GreenDex: a project decision to rely on
+WikiRate's label though the origin is mostly unnamed), `unverified` (no source named, origin untraceable) or
 `upstream_restricted` (the designer republishes data under narrower terms: CDP, non-commercial; Net Zero Tracker from
 its December 2024 snapshot on, CC BY-NC, while its earlier dated snapshots are CC BY and count as `sourced`). Rows are never dropped: filter on the column before publishing. Designers can be added or
 reclassified in `reference/wikirate_designers.csv` (columns `designer`, `confidence`).
@@ -78,13 +79,15 @@ DEFAULT_METRICS: dict[int, str] = {
 # Designers whose WikiRate answers re-publish data under narrower terms than the CC BY 4.0 label WikiRate puts on them
 # (checked 2026-12-15): Net Zero Tracker data is CC BY-NC 4.0 upstream; CDP data is licensed to its users for
 # non-commercial use only. Add more in `reference/wikirate_designers.csv` (columns `designer`, `confidence`).
-DESIGNER_RULES: dict[str, str] = {"net zero tracker": "upstream_restricted", "cdp": "upstream_restricted"}
+DESIGNER_RULES: dict[str, str] = {"net zero tracker": "upstream_restricted", "cdp": "upstream_restricted",
+                                  # Decision 2026-12-16: rely on WikiRate's CC BY label although almost no answer names a source.
+                                  "commons": "label_trusted", "greendex": "label_trusted"}
 # Net Zero Tracker: CC BY up to 2 Dec 2024, CC BY-NC from 3 Dec 2024 (zerotracker.net/data-terms-of-use, read 2026-12-16).
 # WikiRate names the snapshot as "Net Zero Tracker Dataset MM/YYYY snapshot". A "12/2024" snapshot may be the legacy
 # 2 Dec release, but the month alone cannot show it, so it stays restricted.
 _NZT_SNAPSHOT = re.compile(r"Net Zero Tracker Dataset (\d{2})/(\d{4}) snapshot", re.IGNORECASE)
 NZT_NC_FROM = (2024, 12)  # (year, month) of the first snapshot month that may be CC BY-NC
-CONFIDENCE_VALUES =("sourced", "unverified", "upstream_restricted")
+CONFIDENCE_VALUES = ("sourced", "label_trusted", "unverified", "upstream_restricted")
 ANSWER_COLS ="id,company_id,company,metric_id,metric_name,metric_designer,value,value_numeric,unit,value_type,year,sources,license,updated_at"
 COMPANY_COLS = "id,name,headquarters,company_identifiers,website,updated_at"
 METRIC_COLS = "id,metric_name,metric_designer,question,metric_type,value_type,unit,range,assessment_type,updated_at"
@@ -118,6 +121,8 @@ def licence_confidence(designer: Any, source_names: str | None, rules: dict[str,
     terms of whatever the answer was compiled from):
 
     * `upstream_restricted`: the metric designer republishes data whose own terms are narrower (DESIGNER_RULES).
+    * `label_trusted`: the designer is one whose CC BY label the project has chosen to rely on although its answers mostly
+      name no source (Commons, GreenDex). The origin is not verified; this records the decision, not a finding.
     * `unverified`: the answer names no source, so its origin cannot be traced.
     * `sourced`: the answer names at least one source document (usually the company's own report).
 
