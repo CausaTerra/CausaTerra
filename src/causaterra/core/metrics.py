@@ -26,6 +26,9 @@ import pandas as pd
 MetricFunc = Callable[[pd.DataFrame], pd.DataFrame]
 
 VALID_PILLARS = frozenset({"carbon_accounting", "climate", "greenops", "lcsa", "general"})
+VALID_MEASUREMENT_BASIS = frozenset(
+    {"physical", "spend_scaled", "hybrid", "financial", "score", "unspecified"}
+)
 
 
 class MetricInputError(ValueError):
@@ -46,6 +49,7 @@ class Metric:
     frequency: str = "year"
     direction: dict[str, int] = field(default_factory=dict)
     units: dict[str, str] = field(default_factory=dict)
+    measurement_basis: str = "unspecified"
     description: str = ""
 
     def missing_inputs(self, df: pd.DataFrame) -> list[str]:
@@ -77,6 +81,7 @@ def register_metric(
     frequency: str = "year",
     direction: dict[str, int] | int | None = None,
     units: dict[str, str] | None = None,
+    measurement_basis: str = "unspecified",
     description: str = "",
 ) -> Callable[[MetricFunc], MetricFunc]:
     """Decorator registering `func(df) -> df` as metric `name`; returns `func` unchanged."""
@@ -85,6 +90,11 @@ def register_metric(
         raise ValueError("Metric name must be a non-empty string.")
     if pillar not in VALID_PILLARS:
         raise ValueError(f"Unknown pillar '{pillar}'; allowed: {sorted(VALID_PILLARS)}.")
+    if measurement_basis not in VALID_MEASUREMENT_BASIS:
+        raise ValueError(
+            f"Metric '{key}': unknown measurement_basis '{measurement_basis}'; "
+            f"allowed: {sorted(VALID_MEASUREMENT_BASIS)}."
+        )
     produces_t = tuple(produces)
     if not produces_t:
         raise ValueError(f"Metric '{key}' must produce at least one column.")
@@ -108,6 +118,7 @@ def register_metric(
             frequency=frequency,
             direction=direction_map,
             units=dict(units or {}),
+            measurement_basis=measurement_basis,
             description=description or _first_doc_line(func),
         )
         for col in produces_t:
@@ -217,3 +228,68 @@ def required_inputs(metrics: Iterable[Metric]) -> list[str]:
             if c not in cols:
                 cols.append(c)
     return cols
+
+
+def transitive_inputs(name_or_column: str) -> set[str]:
+    """
+    Return all upstream input columns required (directly or transitively through chained
+    registered metrics) to produce `name_or_column`.
+    """
+    _ensure_loaded()
+    visited_metrics: set[str] = set()
+    inputs: set[str] = set()
+
+    def _walk(item: str) -> None:
+        m = _METRICS.get(item) or metric_for_column(item)
+        if m is None:
+            inputs.add(item)
+            return
+        if m.name in visited_metrics:
+            return
+        visited_metrics.add(m.name)
+        for req in m.requires:
+            inputs.add(req)
+            up = metric_for_column(req)
+            if up is not None:
+                _walk(up.name)
+
+    _walk(name_or_column)
+    return inputs
+
+
+def shared_input_lineage(outcomes: Iterable[str]) -> dict[str, dict | list | bool]:
+    """
+    Inspect `outcomes` for shared upstream inputs and spend-scaled common-driver risk
+    (operationalizing the spurious EEIO trade-off guardrail).
+    """
+    _ensure_loaded()
+    out_list = list(dict.fromkeys(outcomes))
+    per_outcome: dict[str, dict[str, object]] = {}
+    for col in out_list:
+        m = _METRICS.get(col) or metric_for_column(col)
+        per_outcome[col] = {
+            "metric": m.name if m else None,
+            "pillar": m.pillar if m else "raw",
+            "measurement_basis": m.measurement_basis if m else "unspecified",
+            "inputs": sorted(transitive_inputs(col)),
+        }
+
+    shared_inputs: dict[str, list[str]] = {}
+    for col, info in per_outcome.items():
+        for inp in info["inputs"]:  # type: ignore[union-attr]
+            if inp != col:
+                shared_inputs.setdefault(str(inp), []).append(col)
+    shared_inputs = {k: v for k, v in sorted(shared_inputs.items()) if len(v) >= 2}
+
+    spend_warning = False
+    for _, sharing_cols in shared_inputs.items():
+        bases = {str(per_outcome[c]["measurement_basis"]) for c in sharing_cols}
+        if "spend_scaled" in bases or (len(sharing_cols) >= 2 and bases <= {"spend_scaled", "financial", "hybrid"}):
+            spend_warning = True
+            break
+
+    return {
+        "outcomes": per_outcome,
+        "shared_inputs": shared_inputs,
+        "shared_driver_warning": spend_warning,
+    }

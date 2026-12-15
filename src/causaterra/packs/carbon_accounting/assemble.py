@@ -1,7 +1,8 @@
 """
 causaterra.packs.carbon_accounting.assemble
-Assemble a firm-year carbon-accounting panel from processed source files in a study's
-data folder.
+Assemble a firm-year carbon-accounting panel from processed source files in a DataHome
+(supporting `.parquet` and `.csv` tables transparently and recording exact consumed files
+and column lineage for provenance and public-deposit splitting).
 
 Steps, in order:
  1. Financials: a base file, then backfills from further sources in priority order
@@ -23,7 +24,7 @@ file names the carbon-accounting sources write. A missing or empty optional file
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -40,6 +41,7 @@ from causaterra.packs.carbon_accounting.scope3 import (
     mean_conversion_factor,
     physical_scope3_benchmark,
 )
+from causaterra.warehouse.home import read_table_file, resolve_table_path
 
 FIN_COLUMNS = ["totalAssets", "totalRevenue", "roa", "leverage", "capex_intensity", "rnd_intensity"]
 ASSUR_FLAGS = ["Assur_Reasonable", "Assur_Limited", "Assur_Big4", "Assur_Engineering"]
@@ -85,12 +87,16 @@ class Overlay:
     """
     A further firm-year file merged onto the panel. `max_columns` already in the panel
     become the elementwise maximum of both (missing as 0, as integers); `coalesce` maps a
-    panel column to overlay columns that fill its missing cells.
+    panel column to overlay columns that fill its missing cells. Optional `licence`,
+    `provider`, and `redistribution` (`open` | `fetch_only` | `proprietary`) feed deposit checks.
     """
 
     file: str
     max_columns: Sequence[str] = ()
     coalesce: Mapping[str, Sequence[str]] = field(default_factory=dict)
+    provider: str = ""
+    licence: str = "unspecified"
+    redistribution: str = "open"
 
 
 @dataclass
@@ -123,8 +129,22 @@ class PanelRecipe:
     overlays: Sequence[Overlay] = ()
     restrict_to_universe: bool = True  # keep only the universe's units (the sources may cover more)
 
+    consumed_files: list[Path] = field(default_factory=list, init=False, repr=False)
+    file_columns: dict[Path, set[str]] = field(default_factory=dict, init=False, repr=False)
+
     def path(self, name: str | None) -> Path | None:
-        return None if name is None else self.processed_dir / name
+        if name is None:
+            return None
+        return resolve_table_path(self.processed_dir, name)
+
+    def record_consumed(self, path: Path, columns: Iterable[str] = ()) -> None:
+        resolved = path.resolve()
+        if resolved not in self.consumed_files:
+            self.consumed_files.append(resolved)
+        bucket = self.file_columns.setdefault(resolved, set())
+        for c in columns:
+            if c not in (self.unit_col, self.time_col):
+                bucket.add(str(c))
 
 
 def _usable(path: Path | None) -> bool:
@@ -135,8 +155,10 @@ def _dedupe(df: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
     return df.sort_values(keys).drop_duplicates(keys)
 
 
-def _apply_backfill(fin: pd.DataFrame, src: FinancialBackfill, path: Path, keys: list[str]) -> pd.DataFrame:
-    df = pd.read_csv(path)
+def _apply_backfill(
+    fin: pd.DataFrame, src: FinancialBackfill, path: Path, keys: list[str], recipe: PanelRecipe
+) -> pd.DataFrame:
+    df = read_table_file(path)
     if df.empty or (src.require_keys and not set(keys).issubset(df.columns)):
         return fin
     unit, year = keys
@@ -166,9 +188,14 @@ def _apply_backfill(fin: pd.DataFrame, src: FinancialBackfill, path: Path, keys:
         keep = [*keys, *fill]
     suffix = f"_{p}"
     fin = fin.merge(df[keep], on=keys, how="outer", suffixes=("", suffix))
+    touched: list[str] = []
     for col in [c for c in fill if f"{c}{suffix}" in fin.columns]:
         fin[col] = fin[col].combine_first(fin[f"{col}{suffix}"])
         fin = fin.drop(columns=[f"{col}{suffix}"])
+        touched.append(col)
+    if "totalAssets" in touched:
+        touched.append("Assets_t_minus_1")
+    recipe.record_consumed(path, touched)
     return _dedupe(fin, keys)
 
 
@@ -176,21 +203,29 @@ def build_financials(recipe: PanelRecipe) -> pd.DataFrame:
     """Base financials with backfills applied in order, plus `Assets_t_minus_1`."""
     unit, year = recipe.unit_col, recipe.time_col
     keys = [unit, year]
-    fin = pd.read_csv(recipe.path(recipe.financials))
+    fin_path = recipe.path(recipe.financials)
+    assert fin_path is not None
+    fin = read_table_file(fin_path)
     fin = fin.rename(columns={"fiscal_year": year})
     fin = fin.dropna(subset=[year]).copy()
     fin[year] = fin[year].astype(int)
     fin = _dedupe(fin, keys)
+    fin_cols = [
+        "totalAssets", "Assets_t_minus_1", "totalRevenue", "roa", "leverage",
+        "capex_intensity", "rnd_intensity", "tobins_q", "ann_equity_vol_5y",
+    ]
+    recipe.record_consumed(fin_path, [c for c in fin_cols if c in fin.columns or c == "Assets_t_minus_1"])
     for src in recipe.backfills:
         path = recipe.path(src.file)
         if _usable(path):
-            fin = _apply_backfill(fin, src, path, keys)
+            assert path is not None
+            fin = _apply_backfill(fin, src, path, keys, recipe)
     fin["Assets_t_minus_1"] = fin.groupby(unit)["totalAssets"].shift(1)
     return fin
 
 
-def _merge_cdp_pdf(panel: pd.DataFrame, path: Path, keys: list[str]) -> pd.DataFrame:
-    cdp = pd.read_csv(path)
+def _merge_cdp_pdf(panel: pd.DataFrame, path: Path, keys: list[str], recipe: PanelRecipe) -> pd.DataFrame:
+    cdp = read_table_file(path)
     if cdp.empty or not set(keys).issubset(cdp.columns):
         return panel
     wanted = [*keys, "S3_disclosed_cat_sum", "SpendShare_base", "S1_disclosed", "pdf_energy_mwh", "pdf_car", *ASSUR_FLAGS]
@@ -208,11 +243,15 @@ def _merge_cdp_pdf(panel: pd.DataFrame, path: Path, keys: list[str]) -> pd.DataF
     for target, src in [("S1_tco2e", "pdf_s1"), ("energy_total_mwh", "pdf_energy_mwh"), ("CAR", "pdf_car")]:
         if src in panel.columns:
             panel[target] = panel[target].combine_first(panel[src])
+    recipe.record_consumed(
+        path,
+        ["total_s3_emissions_ghg", "S3_disclosed_matched", "SpendShare_base", "S1_tco2e", "energy_total_mwh", "CAR", *ASSUR_FLAGS],
+    )
     return panel
 
 
-def _merge_esrs_ixbrl(panel: pd.DataFrame, path: Path, keys: list[str]) -> pd.DataFrame:
-    xbrl = pd.read_csv(path)
+def _merge_esrs_ixbrl(panel: pd.DataFrame, path: Path, keys: list[str], recipe: PanelRecipe) -> pd.DataFrame:
+    xbrl = read_table_file(path)
     if xbrl.empty or "concept" not in xbrl.columns:
         return panel
     unit, year = keys
@@ -261,27 +300,42 @@ def _merge_esrs_ixbrl(panel: pd.DataFrame, path: Path, keys: list[str]) -> pd.Da
             flags = sub.groupby(keys, as_index=False).size().rename(columns={"size": name})
             flags[name] = 1
             panel = panel.merge(flags[[*keys, name]], on=keys, how="left")
+    recipe.record_consumed(
+        path,
+        ["S1_tco2e", "S2_lb_tco2e", "total_s3_emissions_ghg", "S3_disclosed_matched", "SpendShare_base", "CAR", *ASSUR_FLAGS],
+    )
     return panel
 
 
-def _merge_by(panel: pd.DataFrame, path: Path | None, keys: list[str], columns: list[str] | None = None) -> pd.DataFrame:
+def _merge_by(
+    panel: pd.DataFrame,
+    path: Path | None,
+    keys: list[str],
+    recipe: PanelRecipe,
+    columns: list[str] | None = None,
+    extra_touched: Iterable[str] = (),
+) -> pd.DataFrame:
     if not _usable(path):
         return panel
-    df = pd.read_csv(path)
+    assert path is not None
+    df = read_table_file(path)
     if df.empty or not set(keys).issubset(df.columns):
         return panel
     df[keys[-1]] = df[keys[-1]].astype(int)
     if columns is not None:
         df = df[[*keys, *columns]]
+    added = [c for c in df.columns if c not in keys]
+    recipe.record_consumed(path, [*added, *extra_touched])
     return panel.merge(df.drop_duplicates(keys), on=keys, how="left")
 
 
-def _apply_overlay(panel: pd.DataFrame, ov: Overlay, path: Path, keys: list[str]) -> pd.DataFrame:
-    df = pd.read_csv(path)
+def _apply_overlay(panel: pd.DataFrame, ov: Overlay, path: Path, keys: list[str], recipe: PanelRecipe) -> pd.DataFrame:
+    df = read_table_file(path)
     if df.empty or not set(keys).issubset(df.columns):
         return panel
     df[keys[-1]] = df[keys[-1]].astype(int)
     df = df.drop_duplicates(keys)
+    raw_cols = [c for c in df.columns if c not in keys]
     tmp = {c: f"_ov_{c}" for c in ov.max_columns if c in df.columns and c in panel.columns}
     df = df.rename(columns=tmp)
     panel = panel.merge(df, on=keys, how="left")
@@ -291,29 +345,46 @@ def _apply_overlay(panel: pd.DataFrame, ov: Overlay, path: Path, keys: list[str]
             pd.to_numeric(panel[ov_col], errors="coerce").fillna(0),
         ).astype(int)
         panel = panel.drop(columns=[ov_col])
+    coalesce_targets: list[str] = []
     for target, sources in ov.coalesce.items():
         for src in sources:
             if src in panel.columns and target in panel.columns:
                 panel[target] = panel[target].combine_first(panel[src])
+                coalesce_targets.append(target)
+    recipe.record_consumed(path, [*raw_cols, *coalesce_targets])
     return panel
 
 
 def assemble_panel(recipe: PanelRecipe) -> pd.DataFrame:
     """Build the firm-year panel described by `recipe` (see the module docstring)."""
+    recipe.consumed_files.clear()
+    recipe.file_columns.clear()
+
     unit, year = recipe.unit_col, recipe.time_col
     keys = [unit, year]
-    uni = pd.read_csv(recipe.universe)
+    uni = read_table_file(recipe.universe)
     fin = build_financials(recipe)
 
-    em = pd.read_csv(recipe.path(recipe.emissions_panel))
+    em_path = recipe.path(recipe.emissions_panel)
+    assert em_path is not None
+    em = read_table_file(em_path)
     em = em.rename(columns={"reporting_year": year}).dropna(subset=[year]).copy()
     em[year] = em[year].astype(int)
     em = em.sort_values([unit, year, "filing_year"]).drop_duplicates(keys, keep="last")
-    car = category_attrition_rate(pd.read_csv(recipe.path(recipe.scope3_categories))).rename(
-        columns={"reporting_year": year}
-    )
-    eu = pd.read_csv(recipe.path(recipe.eu_panel))
+    em_cols = [c for c in em.columns if c not in (*keys, "company_hint", "jurisdiction", "cohort_role")]
+    recipe.record_consumed(em_path, [*em_cols, "S1_tco2e", "S2_lb_tco2e", "S3_disclosed_matched", *ASSUR_FLAGS])
+
+    cat_path = recipe.path(recipe.scope3_categories)
+    assert cat_path is not None
+    car = category_attrition_rate(read_table_file(cat_path)).rename(columns={"reporting_year": year})
+    recipe.record_consumed(cat_path, ["CAR"])
+
+    eu_path = recipe.path(recipe.eu_panel)
+    assert eu_path is not None
+    eu = read_table_file(eu_path)
     eu[year] = eu[year].astype(int)
+    eu_cols = ["scope1_tco2e", "scope2_loc_tco2e", "energy_total_mwh", "gov_climate_remun_pct", "scope1_tco2e_scale_flag"]
+    recipe.record_consumed(eu_path, [*eu_cols, "S1_tco2e", "S2_lb_tco2e"])
 
     spine = pd.concat([em[keys], fin[keys], eu[keys]], ignore_index=True).drop_duplicates()
     if recipe.restrict_to_universe:
@@ -327,7 +398,7 @@ def assemble_panel(recipe: PanelRecipe) -> pd.DataFrame:
     panel = panel.merge(em.drop(columns=["company_hint", "jurisdiction", "cohort_role"], errors="ignore"), on=keys, how="left")
     panel = panel.merge(car, on=keys, how="left")
     panel = panel.merge(
-        eu[[*keys, "scope1_tco2e", "scope2_loc_tco2e", "energy_total_mwh", "gov_climate_remun_pct", "scope1_tco2e_scale_flag"]],
+        eu[[*keys, *eu_cols]],
         on=keys, how="left",
     )
     panel["S1_tco2e"] = panel["total_s1_emissions_ghg"].combine_first(panel["scope1_tco2e"])
@@ -335,20 +406,26 @@ def assemble_panel(recipe: PanelRecipe) -> pd.DataFrame:
 
     osi = recipe.path(recipe.osi_panel)
     if _usable(osi):
-        o = pd.read_csv(osi)
+        assert osi is not None
+        o = read_table_file(osi)
         if not o.empty and set(keys).issubset(o.columns):
             o = _dedupe(o, keys)
             panel = panel.merge(o[[*keys, "osi_scope1", "osi_scope2_lb", "osi_scope3"]], on=keys, how="left")
             panel["S1_tco2e"] = panel["S1_tco2e"].combine_first(panel["osi_scope1"])
             panel["S2_lb_tco2e"] = panel["S2_lb_tco2e"].combine_first(panel["osi_scope2_lb"])
             panel["total_s3_emissions_ghg"] = panel["total_s3_emissions_ghg"].combine_first(panel["osi_scope3"])
+            recipe.record_consumed(
+                osi, ["osi_scope1", "osi_scope2_lb", "osi_scope3", "S1_tco2e", "S2_lb_tco2e", "total_s3_emissions_ghg", "S3_disclosed_matched"]
+            )
 
     cdp = recipe.path(recipe.cdp_pdf_summary)
     if _usable(cdp):
-        panel = _merge_cdp_pdf(panel, cdp, keys)
+        assert cdp is not None
+        panel = _merge_cdp_pdf(panel, cdp, keys, recipe)
     xb = recipe.path(recipe.esrs_ixbrl)
     if _usable(xb):
-        panel = _merge_esrs_ixbrl(panel, xb, keys)
+        assert xb is not None
+        panel = _merge_esrs_ixbrl(panel, xb, keys, recipe)
 
     rules = recipe.regime_rules
     if rules is not None:
@@ -362,13 +439,13 @@ def assemble_panel(recipe: PanelRecipe) -> pd.DataFrame:
     nger = recipe.path(recipe.nger)
     if _usable(nger):
         before = set(panel.columns)
-        panel = _merge_by(panel, nger, keys)
+        panel = _merge_by(panel, nger, keys, recipe, extra_touched=["energy_total_mwh", "S1_tco2e", "S2_lb_tco2e"])
         if set(panel.columns) != before:
             panel["energy_total_mwh"] = panel["energy_total_mwh"].combine_first(panel["nger_energy_mwh"])
             panel["S1_tco2e"] = panel["S1_tco2e"].combine_first(panel["nger_scope1_tco2e"])
             panel["S2_lb_tco2e"] = panel["S2_lb_tco2e"].combine_first(panel["nger_scope2_tco2e"])
-    panel = _merge_by(panel, recipe.path(recipe.grid_intensity), ["jurisdiction", year])
-    panel = _merge_by(panel, recipe.path(recipe.floor_area), keys, ["reit_floor_area_m2"])
+    panel = _merge_by(panel, recipe.path(recipe.grid_intensity), ["jurisdiction", year], recipe)
+    panel = _merge_by(panel, recipe.path(recipe.floor_area), keys, recipe, ["reit_floor_area_m2"])
 
     panel = panel.sort_values(keys).reset_index(drop=True)
     panel["S1_tco2e"] = panel["S1_tco2e"].fillna(
@@ -377,14 +454,21 @@ def assemble_panel(recipe: PanelRecipe) -> pd.DataFrame:
     panel["S3_disclosed_matched"] = panel["total_s3_emissions_ghg"]
 
     factors = recipe.path(recipe.energy_factors)
-    energy_factor = (
-        mean_conversion_factor(pd.read_csv(factors, low_memory=False))
-        if factors is not None and factors.exists() else DEFAULT_ENERGY_FACTOR
-    )
+    if factors is not None and factors.exists():
+        energy_factor = mean_conversion_factor(read_table_file(factors))
+        recipe.record_consumed(factors, ["S3_physical_matched"])
+    else:
+        energy_factor = DEFAULT_ENERGY_FACTOR
+
     mult = recipe.path(recipe.multipliers)
+    if mult is not None and mult.exists():
+        mult_df = read_table_file(mult)
+        recipe.record_consumed(mult, ["S3_physical_matched"])
+    else:
+        mult_df = None
     panel = physical_scope3_benchmark(
         panel,
-        multipliers=pd.read_csv(mult) if mult is not None and mult.exists() else None,
+        multipliers=mult_df,
         multiplier_cols=recipe.multiplier_cols,
         multiplier_label=recipe.multiplier_label,
         energy_factor=energy_factor,
@@ -398,7 +482,8 @@ def assemble_panel(recipe: PanelRecipe) -> pd.DataFrame:
     for ov in recipe.overlays:
         path = recipe.path(ov.file)
         if _usable(path):
-            panel = _apply_overlay(panel, ov, path, keys)
+            assert path is not None
+            panel = _apply_overlay(panel, ov, path, keys, recipe)
     return panel
 
 

@@ -90,11 +90,12 @@ def moderation(
     st = ctx.stacked.copy()
     st["Treat_x_Post"] = st["Treat"] * st["Post"]
     controls_present = ctx.present_controls(st, controls)
+    tcol = ctx.time_col if (ctx.time_col and ctx.time_col in st.columns) else "year"
     rows = []
     for mod in moderators:
         if mod not in st.columns or outcome not in st.columns:
             continue
-        pre = st[st["year"] == st["cohort_c"] - 1].groupby("unit_cohort")[mod].first().to_dict()
+        pre = st[st[tcol] == st["cohort_c"] - 1].groupby("unit_cohort")[mod].first().to_dict()
         st[f"{mod}_pre"] = st["unit_cohort"].map(pre).fillna(st[mod])
         st[f"Post_x_{mod}"] = st["Post"] * st[f"{mod}_pre"]
         st[f"Treat_x_Post_x_{mod}"] = st["Treat"] * st["Post"] * st[f"{mod}_pre"]

@@ -134,23 +134,32 @@ def fit_heckman_selection(
     bootstrap_col: str = "jurisdiction",
     n_boot: int = 999,
     seed: int = 42,
+    *,
+    sector_col: str | None = "sector",
+    time_col: str = "year",
+    unit_col: str | None = None,
 ) -> dict | None:
     """
     Two-step Heckman (1979) selection correction:
     1) First-stage probit of selection (`selection_col` > 0, e.g. a disclosed value) on the
-       leave-one-out jurisdiction x sector x year peer selection rate (exclusion restriction)
+       leave-one-out cluster x sector x time peer selection rate (exclusion restriction)
        and the covariates -> inverse Mills ratio (IMR).
     2) Second-stage two-way FE DiD including IMR as an additional control.
     """
     work = df.copy()
     work["_sel"] = (pd.to_numeric(work[selection_col], errors="coerce") > 0).astype(int)
 
-    grp = work.groupby(["jurisdiction", "sector", "year"])["_sel"]
-    g_sum = grp.transform("sum")
-    g_cnt = grp.transform("count")
-    work["peer_selection_rate"] = np.where(g_cnt > 1, (g_sum - work["_sel"]) / (g_cnt - 1), np.nan)
-    # Fallback to jurisdiction x year peer rate for singleton sector cells
-    j_grp = work.groupby(["jurisdiction", "year"])["_sel"]
+    j_col = cluster1_col if cluster1_col in work.columns else "jurisdiction"
+    t_col = time_col if time_col in work.columns else "year"
+    if sector_col and sector_col in work.columns:
+        grp = work.groupby([j_col, sector_col, t_col])["_sel"]
+        g_sum = grp.transform("sum")
+        g_cnt = grp.transform("count")
+        work["peer_selection_rate"] = np.where(g_cnt > 1, (g_sum - work["_sel"]) / (g_cnt - 1), np.nan)
+    else:
+        work["peer_selection_rate"] = np.nan
+    # Fallback to cluster x time peer rate for singleton sector cells (or when sector_col is absent)
+    j_grp = work.groupby([j_col, t_col])["_sel"]
     j_sum = j_grp.transform("sum")
     j_cnt = j_grp.transform("count")
     j_rate = np.where(j_cnt > 1, (j_sum - work["_sel"]) / (j_cnt - 1), np.nan)
@@ -196,6 +205,7 @@ def fit_heckman_selection(
         bootstrap_col=bootstrap_col,
         n_boot=n_boot,
         seed=seed,
+        unit_col=unit_col,
     )
     if not second:
         return None
@@ -217,14 +227,11 @@ def validate_panel_schema(
     required_cols: list[str] | None = None,
     *,
     unit_col: str = "ticker",
-    time_col: str = "year",
+    time_col: str | None = "year",
 ) -> dict:
     """
-    Validate required panel columns, non-emptiness, and unique (unit, time) keys.
-
-    `required_cols` defaults to the field-agnostic core keys (`CORE_PANEL_COLUMNS`); field
-    inputs (e.g. emission columns) are checked by the metric registry for the metrics a
-    study actually requests.
+    Validate required panel columns, non-emptiness, and unique `(unit, time)` keys (or unique
+    `unit` keys when `time_col` is None for cross-sectional assessments).
     """
     req = list(required_cols) if required_cols is not None else list(CORE_PANEL_COLUMNS)
     missing = [c for c in req if c not in df.columns]
@@ -232,13 +239,16 @@ def validate_panel_schema(
         raise ValueError(f"Panel schema validation failed; missing columns: {missing}")
     if df.empty:
         raise ValueError("Panel schema validation failed; DataFrame is empty.")
-    dups = int(df.duplicated(subset=[unit_col, time_col]).sum())
+    key_cols = [unit_col] if time_col is None else [unit_col, time_col]
+    dups = int(df.duplicated(subset=key_cols).sum())
     if dups > 0:
-        raise ValueError(f"Panel schema validation failed; found {dups} duplicate ({unit_col}, {time_col}) rows.")
+        key_desc = unit_col if time_col is None else f"({unit_col}, {time_col})"
+        raise ValueError(f"Panel schema validation failed; found {dups} duplicate {key_desc} rows.")
+    years = sorted(df[time_col].dropna().unique().tolist()) if (time_col and time_col in df.columns) else []
     return {
         "n_rows": len(df),
         "n_firms": int(df[unit_col].nunique()),
-        "years": sorted(df[time_col].dropna().unique().tolist()),
+        "years": years,
     }
 
 
@@ -247,13 +257,13 @@ def build_stacked_panel(
     pre_window: int = 3,
     post_window: int = 2,
     exclude_transitional_controls: bool = False,
-    binding_value: int = 2,
-    transitional_value: int = 1,
+    binding_value: int | float = 2,
+    transitional_value: int | float | None = 1,
     *,
     unit_col: str = "ticker",
     time_col: str = "year",
     treatment_col: str = "Regime",
-    sector_col: str = "sector",
+    sector_col: str | None = "sector",
 ) -> pd.DataFrame:
     """
     Construct a cohort-stacked DiD panel (Cengiz et al., 2019) from binding Regime==binding_value
@@ -277,7 +287,7 @@ def build_stacked_panel(
         # Clean controls: units never reaching treatment == binding_value inside [lo, hi]
         future_or_curr_t2 = set(t2[t2 <= hi].index)
         clean_controls = set(sub[u].unique()) - future_or_curr_t2
-        if exclude_transitional_controls:
+        if exclude_transitional_controls and transitional_value is not None:
             trans_units = set(sub[sub[trt] == transitional_value][u].unique())
             clean_controls -= trans_units
         keep = treated_units | clean_controls
@@ -289,7 +299,10 @@ def build_stacked_panel(
         sub["Post"] = (sub[yr] >= c).astype(int)
         sub["rel_time"] = sub[yr] - int(c)
         sub["unit_cohort"] = sub[u].astype(str) + "_" + str(c)
-        sub["ind_cohort_year"] = sub[sector_col].astype(str) + "_" + str(c) + "_" + sub[yr].astype(str)
+        if sector_col and sector_col in sub.columns:
+            sub["ind_cohort_year"] = sub[sector_col].astype(str) + "_" + str(c) + "_" + sub[yr].astype(str)
+        else:
+            sub["ind_cohort_year"] = str(c) + "_" + sub[yr].astype(str)
         stacks.append(sub)
 
     if not stacks:
@@ -352,6 +365,8 @@ def fit_twoway_fe_ols(
     n_boot: int = 999,
     seed: int = 42,
     joint_test_cols: list[str] | None = None,
+    *,
+    unit_col: str | None = None,
 ) -> dict | None:
     """
     Estimate two-way FE OLS with Cameron-Gelbach-Miller (2011) two-way clustered SEs
@@ -448,9 +463,14 @@ def fit_twoway_fe_ols(
             df_cl = max(int(sub[bootstrap_col].nunique()) - 1, 1)
             joint_p = float(stats.f.sf(joint_f, joint_df, df_cl))
 
+    ucol = (
+        unit_col
+        if (unit_col and unit_col in sub.columns)
+        else ("ticker" if "ticker" in sub.columns else (cluster2_col if cluster2_col in sub.columns else fe1_col))
+    )
     return {
         "n_obs": len(sub),
-        "n_firms": sub["ticker"].nunique(),
+        "n_firms": sub[ucol].nunique(),
         "n_clusters": sub[bootstrap_col].nunique(),
         "r2_within": r2_within,
         "dropped_collinear": dropped,
@@ -582,6 +602,8 @@ def fit_twoway_fe_iv(
     fe2_col: str = "ind_year",
     cluster1_col: str = "jurisdiction",
     cluster2_col: str = "ticker",
+    *,
+    unit_col: str | None = None,
 ) -> dict | None:
     """
     Two-way FE 2SLS estimator with FWL absorption, first-stage F-stat,
@@ -634,9 +656,14 @@ def fit_twoway_fe_iv(
     p_asym = 2.0 * (1.0 - stats.norm.cdf(np.abs(t_stats)))
     names = endog_cols + exog_cols
 
+    ucol = (
+        unit_col
+        if (unit_col and unit_col in sub.columns)
+        else ("ticker" if "ticker" in sub.columns else (cluster2_col if cluster2_col in sub.columns else fe1_col))
+    )
     return {
         "n_obs": len(sub),
-        "n_firms": sub["ticker"].nunique(),
+        "n_firms": sub[ucol].nunique(),
         "first_stage_f": first_stage_f,
         "terms": [
             {"term": nm, "coef": float(b), "se_twoway": float(s), "t_stat": float(t), "p_asym": float(pa)}

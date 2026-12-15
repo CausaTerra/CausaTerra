@@ -23,6 +23,7 @@ from causaterra.econometrics import winsorize_series
     # Not ordered: positive = disclosed below the physical benchmark, negative = above.
     direction=0,
     units={"CMW": "log ratio", "Delta_S3": "tCO2e per unit of lagged assets"},
+    measurement_basis="hybrid",
     description=(
         "Boundary-matched Carbon Measurement Wedge CMW = ln(S3_physical / S3_disclosed) for "
         "positive disclosers and unlogged Delta_S3 = (S3_physical - S3_disclosed) / Assets_t-1; "
@@ -61,6 +62,7 @@ def compute_measurement_wedge(df: pd.DataFrame) -> pd.DataFrame:
     frequency="year",
     direction=0,
     units={"ln_Assets": "log currency"},
+    measurement_basis="financial",
     description="Firm size control ln(totalAssets); NaN where totalAssets <= 0.",
 )
 def compute_ln_assets(df: pd.DataFrame) -> pd.DataFrame:

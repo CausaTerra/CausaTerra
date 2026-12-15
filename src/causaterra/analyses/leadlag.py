@@ -21,15 +21,19 @@ def _leadlag_frame(
     require: list[str],
     year_range: list[int] | None,
 ) -> tuple[pd.DataFrame | None, list[str]]:
+    tcol = ctx.time_col if (ctx.time_col and ctx.time_col in ctx.panel.columns) else ("year" if "year" in ctx.panel.columns else None)
+    scol = ctx.sector_col if (ctx.sector_col and ctx.sector_col in ctx.panel.columns) else ("sector" if "sector" in ctx.panel.columns else None)
+    if tcol is None or scol is None:
+        return None, []
     present = [c for c in outcomes if c in ctx.panel.columns]
     if not present or not all(c in ctx.panel.columns for c in require):
         return None, []
     frame = ctx.panel
     if year_range is not None:
         lo, hi = year_range
-        frame = frame[(frame["year"] >= lo) & (frame["year"] <= hi)]
+        frame = frame[(frame[tcol] >= lo) & (frame[tcol] <= hi)]
     frame = frame.copy()
-    frame["ind_year"] = frame["sector"].astype(str) + "_" + frame["year"].astype(str)
+    frame["ind_year"] = frame[scol].astype(str) + "_" + frame[tcol].astype(str)
     return frame, present
 
 
@@ -49,6 +53,7 @@ def leadlag(
     frame, present = _leadlag_frame(ctx, outcomes, [shock, exposure], year_range)
     if frame is None:
         return []
+    ucol = ctx.unit_col if ctx.unit_col in frame.columns else "ticker"
     inter = interaction_name or f"{exposure}_x_Shock"
     frame[inter] = frame[exposure] * frame[shock]
     exog_present = [c for c in (exog or []) if c in frame.columns]
@@ -57,7 +62,7 @@ def leadlag(
         frame[f"{out}_w"] = ec.winsorize_series(frame[out])
         res = ec.fit_twoway_fe_ols(
             frame, f"{out}_w", [exposure, shock, inter] + exog_present,
-            fe1_col="ticker", fe2_col="ind_year", **ctx.fit_kwargs(),
+            fe1_col=ucol, fe2_col="ind_year", **ctx.fit_kwargs(),
         )
         if res:
             for term in res["terms"]:
@@ -83,14 +88,16 @@ def iv(
         return []
     if not all(c in frame.columns for c in endog + instruments):
         return []
+    ucol = ctx.unit_col if ctx.unit_col in frame.columns else "ticker"
     exog_present = [c for c in (exog or []) if c in frame.columns]
     rows = []
     for out in present:
         frame[f"{out}_w"] = ec.winsorize_series(frame[out])
         res = ec.fit_twoway_fe_iv(
             frame, f"{out}_w", endog_cols=endog, instr_cols=instruments, exog_cols=exog_present,
-            fe1_col="ticker", fe2_col="ind_year",
+            fe1_col=ucol, fe2_col="ind_year",
             cluster1_col=ctx.cluster1_col, cluster2_col=ctx.cluster2_col,
+            unit_col=ctx.unit_col,
         )
         if res:
             for term in res["terms"]:

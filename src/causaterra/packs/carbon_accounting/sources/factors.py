@@ -29,6 +29,11 @@ def _safe(name: str) -> str:
 class USEEIOFactors(StagedSource):
     name = "useeio_factors"
     provider = "US EPA, Supply Chain GHG Emission Factors for US Commodities and Industries v1.4.0 (public domain)"
+    pillar = ("carbon_accounting", "lcsa")
+    unit_key = "sector"
+    frequency = "static"
+    licence = "US Public Domain"
+    redistribution = "open"
     download_from = "US EPA Supply Chain GHG Emission Factors data release"
     reference_files = ("SupplyChainGHGEmissionFactorsv1.4.0.xlsx",)
     outputs = ("useeio_v1_4_factors.csv",)
@@ -45,6 +50,11 @@ class USEEIOFactors(StagedSource):
 class EXIOBASEClassifications(StagedSource):
     name = "exiobase_classifications"
     provider = "EXIOBASE 3 hybrid v3.3.18 classifications (EXIOBASE consortium, CC BY-SA 4.0)"
+    pillar = ("carbon_accounting", "lcsa")
+    unit_key = "sector"
+    frequency = "static"
+    licence = "CC-BY-SA-4.0"
+    redistribution = "open"
     download_from = "EXIOBASE 3 hybrid release on Zenodo"
     reference_files = ("EXIOBASE_Classifications_v_3_3_18.xlsx",)
 
@@ -62,6 +72,11 @@ class EXIOBASEClassifications(StagedSource):
 class EXIOBASEHIOTExtensions(StagedSource):
     name = "exiobase_hiot_extensions"
     provider = "EXIOBASE 3 hybrid MR-HIOT 2011 v3.3.18 extensions (EXIOBASE consortium, CC BY-SA 4.0)"
+    pillar = ("carbon_accounting", "lcsa")
+    unit_key = "sector"
+    frequency = "year"
+    licence = "CC-BY-SA-4.0"
+    redistribution = "open"
     download_from = "EXIOBASE 3 hybrid release on Zenodo"
     reference_files = ("MR_HIOT_2011_v3_3_18_extensions.xlsx",)
     sheets = ("Emiss_act", "Emiss_FD", "resource_act", "Land_act", "VA_act")
@@ -81,6 +96,11 @@ class UKDESNZFactors(StagedSource):
     name = "uk_desnz_factors"
     year = 2026
     provider = f"UK DESNZ, Greenhouse gas reporting: conversion factors {year}, flat format (Open Government Licence v3.0)"
+    pillar = ("carbon_accounting", "lcsa")
+    unit_key = "sector"
+    frequency = "year"
+    licence = "OGL-UK-3.0"
+    redistribution = "open"
     download_from = "GOV.UK 'Greenhouse gas reporting: conversion factors' collection"
     reference_files = (f"ghg-conversion-factors-{year}-flat-format-revised.xlsx",)
     outputs = (f"uk_desnz_{year}_factors.csv",)
@@ -97,6 +117,11 @@ class UKDESNZFactors(StagedSource):
 class IPCCEFDB(StagedSource):
     name = "ipcc_efdb"
     provider = "IPCC Emission Factor Database (EFDB) query export"
+    pillar = ("carbon_accounting", "lcsa", "climate")
+    unit_key = "sector"
+    frequency = "static"
+    licence = "IPCC Open Data Terms"
+    redistribution = "open"
     download_from = "the IPCC EFDB web query (export to Excel)"
     reference_files = ("EFDB_output.xlsx",)
     outputs = ("ipcc_efdb_factors.csv",)

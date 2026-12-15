@@ -42,7 +42,7 @@ class RunManifest:
     """Reproducibility manifest written to `run_manifest.json`."""
 
     schema_version: str = "1.0"
-    package_version: str = "0.1.0.dev0"
+    package_version: str = "0.1.0"
     created_at_utc: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     python_version: str = field(default_factory=lambda: sys.version.split()[0])
     platform: str = field(default_factory=platform.platform)
@@ -56,6 +56,8 @@ class RunManifest:
     # Tables the run wrote, in order: [{"name": ..., "analysis": ...}]
     tables: list[dict[str, Any]] = field(default_factory=list)
     artifacts: list[dict[str, Any]] = field(default_factory=list)
+    data_sources: list[dict[str, Any]] = field(default_factory=list)
+    deposit_verdict: dict[str, Any] = field(default_factory=dict)
     spec: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
@@ -100,7 +102,7 @@ class RunManifest:
                 }
             )
 
-        tracked_pkgs = ["causaterra", "numpy", "pandas", "scipy", "pyyaml", "matplotlib"]
+        tracked_pkgs = ["causaterra", "numpy", "pandas", "scipy", "pyarrow", "pyyaml", "matplotlib"]
         pkg_versions = {name: _pkg_version(name) for name in tracked_pkgs}
 
         return cls(
@@ -144,7 +146,8 @@ class RunManifest:
         if not target.exists():
             raise FileNotFoundError(f"Manifest file not found: {target}")
         raw = json.loads(target.read_text(encoding="utf-8"))
-        return cls(**raw)
+        known = {k: v for k, v in raw.items() if k in cls.__dataclass_fields__}
+        return cls(**known)
 
     @classmethod
     def verify(cls, manifest_path: str | Path, *, check_inputs: bool = True) -> dict[str, Any]:

@@ -1,11 +1,13 @@
 """
 causaterra.core.study
-High-level Study and StudyResult orchestrators for CausaTerra causal pipelines.
+High-level Study and StudyResult orchestrators for CausaTerra pipelines across all four
+fields (causal panel designs as well as non-causal cross-sectional/longitudinal assessments).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
 from pathlib import Path
 import tempfile
 from typing import Any
@@ -13,7 +15,8 @@ from typing import Any
 import pandas as pd
 
 from causaterra import econometrics
-from causaterra.analyses import AnalysisContext, entry_columns, required_columns, run_analyses
+from causaterra.analyses import AnalysisContext, entry_columns, get_analysis, required_columns, run_analyses
+from causaterra.core.licence import DataMeta, evaluate_deposit_verdict
 from causaterra.core.manifest import RunManifest, sha256_bytes
 from causaterra.core.metrics import compute_metrics, resolve_metrics
 from causaterra.core.spec import StudySpec
@@ -64,7 +67,7 @@ class StudyResult:
 
 
 class Study:
-    """Declarative orchestrator: load, validate, compute metrics, stack, run analyses, record provenance."""
+    """Declarative orchestrator: load, validate, compute metrics, apply design, run analyses, record provenance."""
 
     def __init__(self, spec: StudySpec) -> None:
         self.spec = spec
@@ -94,11 +97,6 @@ class Study:
     ) -> tuple[pd.DataFrame, dict[str, str]]:
         """
         Resolve and compute the registered metrics behind the columns this study uses.
-
-        Strict (`spec.metrics` and the outcomes of non-lenient entries): a metric whose
-        inputs are missing raises MetricInputError unless the panel already carries its
-        outputs. Lenient (every other column an entry names, plus `spec.controls`): the
-        metric is skipped if its inputs are missing and the column is then unavailable.
         """
         outcomes, others = entry_columns(entries)
         strict = resolve_metrics(list(self.spec.metrics) + outcomes)
@@ -106,13 +104,66 @@ class Study:
         lenient = [m for m in resolve_metrics(others + list(self.spec.controls)) if m.name not in strict_names]
         return compute_metrics(df, strict + lenient, lenient=[m.name for m in lenient])
 
+    def _required_base_columns(self, entries: list[dict[str, Any]]) -> list[str]:
+        """
+        Derive the minimum required base columns from `spec` and `entries`:
+        - `unit_col` always; `time_col` when configured (None allowed for cross-sectional runs).
+        - Design treatment/dose column when `design.type != 'none'`.
+        - Primary cluster / sector / group-by columns only when required by stacking or an analysis.
+        """
+        design = self.spec.resolved_design()
+        req: list[str] = [self.spec.unit_col]
+        if self.spec.time_col is not None:
+            req.append(self.spec.time_col)
+
+        any_stacked = any(
+            bool(e.get("requires_stacked", get_analysis(str(e["name"])).needs_stacked)) for e in entries
+        )
+        if design.type in ("absorbing_binary", "on_off") and design.treatment_col:
+            req.append(design.treatment_col)
+        elif design.type == "continuous_dose" and design.dose_col:
+            req.append(design.dose_col)
+
+        if any_stacked:
+            if self.spec.time_col is None:
+                raise ValueError("Stacked causal analyses require a longitudinal `time_col`.")
+            if self.spec.jurisdiction_col:
+                req.append(self.spec.jurisdiction_col)
+
+        for entry in entries:
+            if entry.get("name") == "coverage":
+                by_col = entry.get("by", "jurisdiction")
+                if by_col == "jurisdiction" and self.spec.jurisdiction_col:
+                    req.append(self.spec.jurisdiction_col)
+                elif isinstance(by_col, str):
+                    req.append(by_col)
+
+        req.extend(required_columns(entries))
+        return list(dict.fromkeys(req))
+
+    @staticmethod
+    def _load_extract_provenance(source_path: Path | None) -> tuple[list[DataMeta], dict[str, list[str]]]:
+        """Load source licence metadata and column origins from `<panel>.provenance.json` when present."""
+        if source_path is None:
+            return [], {}
+        prov_path = source_path.with_suffix(source_path.suffix + ".provenance.json")
+        if not prov_path.exists():
+            return [], {}
+        try:
+            prov = json.loads(prov_path.read_text(encoding="utf-8"))
+            metas = [DataMeta.from_dict(d) for d in (prov.get("data_sources") or [])]
+            origins = {str(k): [str(x) for x in v] for k, v in (prov.get("column_origins") or {}).items()}
+            return metas, origins
+        except Exception:
+            return [], {}
+
     def run(
         self,
         panel: pd.DataFrame | None = None,
         *,
         panel_path: str | Path | None = None,
     ) -> StudyResult:
-        """Execute schema validation, metric computation, cohort stacking, analyses, and manifest capture."""
+        """Execute schema validation, metric computation, design preparation, analyses, and manifest capture."""
         df, source_path = self._load_panel(panel, panel_path)
 
         panel_bytes_sha256: str | None = None
@@ -120,55 +171,86 @@ class Study:
         if source_path is not None:
             input_paths.append(source_path)
         else:
-            # Hash the raw input DataFrame before any aliasing, overlays, or derived columns.
             panel_bytes_sha256 = sha256_bytes(df.to_csv(index=False).encode("utf-8"))
 
-        # Normalize custom column aliases to canonical econometric columns (spec takes precedence)
-        alias_map = {
-            self.spec.unit_col: "ticker",
-            self.spec.time_col: "year",
-            self.spec.sector_col: "sector",
-            self.spec.jurisdiction_col: "jurisdiction",
-            self.spec.regime_col: "Regime",
-        }
-        for src_col, dst_col in alias_map.items():
-            if src_col != dst_col and src_col in df.columns:
+        prov_metas, col_origins = self._load_extract_provenance(source_path)
+        design = self.spec.resolved_design()
+
+        # Mirror configured panel keys to canonical convenience aliases only when present,
+        # preserving compatibility for custom user analyses without forcing unused dimensions.
+        alias_pairs = [
+            (self.spec.unit_col, "ticker"),
+            (self.spec.time_col, "year"),
+            (self.spec.sector_col, "sector"),
+            (self.spec.jurisdiction_col, "jurisdiction"),
+            (design.treatment_col if design.type in ("absorbing_binary", "on_off") else self.spec.regime_col, "Regime"),
+        ]
+        for src_col, dst_col in alias_pairs:
+            if src_col is not None and src_col != dst_col and src_col in df.columns:
                 df[dst_col] = df[src_col]
 
         if self.spec.adapters:
-            from causaterra.plugins.overlay import load_adapter_overlays
+            from causaterra.plugins.overlay import load_adapter_overlays_with_meta
 
-            df = load_adapter_overlays(df, self.spec.adapters)
+            df, adapter_metas, adapter_origins = load_adapter_overlays_with_meta(
+                df,
+                self.spec.adapters,
+                unit_col=self.spec.unit_col,
+                time_col=self.spec.time_col,
+            )
+            # Re-sync canonical aliases if an adapter updated a primary key column
+            for src_col, dst_col in alias_pairs:
+                if src_col is not None and src_col != dst_col and src_col in df.columns:
+                    df[dst_col] = df[src_col]
+            prov_metas.extend(adapter_metas)
+            for col, srcs in adapter_origins.items():
+                bucket = col_origins.setdefault(col, [])
+                for s in srcs:
+                    if s not in bucket:
+                        bucket.append(s)
 
         entries = self.spec.analysis_entries()
         if not entries:
             raise ValueError("StudySpec names no analyses: set `analyses` and/or `preset`.")
 
-        # Field-agnostic schema: core keys + columns the chosen analyses require.
-        required = list(dict.fromkeys(list(econometrics.CORE_PANEL_COLUMNS) + required_columns(entries)))
-        schema_meta = econometrics.validate_panel_schema(df, required)
+        required = self._required_base_columns(entries)
+        schema_meta = econometrics.validate_panel_schema(
+            df,
+            required,
+            unit_col=self.spec.unit_col,
+            time_col=self.spec.time_col,
+        )
         df, metric_status = self._compute_requested_metrics(df, entries)
 
-        stacked = econometrics.build_stacked_panel(
-            df,
-            pre_window=self.spec.pre_window,
-            post_window=self.spec.post_window,
-            exclude_transitional_controls=self.spec.exclude_transitional_controls,
-            binding_value=self.spec.binding_value,
-            transitional_value=self.spec.transitional_value,
-        )
+        if design.type == "absorbing_binary" and self.spec.time_col is not None and design.treatment_col in df.columns:
+            stacked = econometrics.build_stacked_panel(
+                df,
+                pre_window=design.pre_window,
+                post_window=design.post_window,
+                exclude_transitional_controls=design.exclude_transitional_controls,
+                binding_value=design.treated_value,
+                transitional_value=design.transitional_value,
+                unit_col=self.spec.unit_col,
+                time_col=self.spec.time_col,
+                treatment_col=design.treatment_col,
+                sector_col=self.spec.sector_col,
+            )
+        else:
+            stacked = pd.DataFrame()
 
         cohorts = (
             sorted(int(c) for c in stacked["cohort_c"].unique().tolist())
             if not stacked.empty and "cohort_c" in stacked.columns
             else []
         )
+        ucol_in_stacked = self.spec.unit_col if self.spec.unit_col in stacked.columns else "ticker"
         attrition: dict[str, Any] = {
+            "design_type": design.type,
             "raw_rows": schema_meta["n_rows"],
             "raw_firms": schema_meta["n_firms"],
             "years": schema_meta["years"],
             "stacked_rows": int(len(stacked)),
-            "stacked_firms": int(stacked["ticker"].nunique()) if not stacked.empty else 0,
+            "stacked_firms": int(stacked[ucol_in_stacked].nunique()) if not stacked.empty else 0,
             "stacked_cohorts": cohorts,
             "metrics": metric_status,
         }
@@ -182,6 +264,10 @@ class Study:
             attrition=attrition,
             spec_dict=self.spec.to_dict(),
         )
+        if prov_metas:
+            verdict = evaluate_deposit_verdict(prov_metas, col_origins)
+            manifest.data_sources = verdict["sources"]
+            manifest.deposit_verdict = verdict
 
         tables: dict[str, pd.DataFrame] = {}
         table_files: dict[str, bytes] = {}
@@ -196,7 +282,6 @@ class Study:
             )
             manifest.tables = [{"name": w["table"], "analysis": w["analysis"]} for w in written]
 
-            # Tables in run order; then their md/tex siblings and any figures.
             for w in written:
                 try:
                     tables[w["table"]] = pd.read_csv(w["path"])

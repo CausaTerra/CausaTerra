@@ -226,6 +226,11 @@ def _norm_fr(s: object) -> str:
 class ESRSiXBRL(Source):
     name = "esrs_ixbrl"
     provider = "ESEF/ESRS annual reports; French packages from the AMF BDIF (officially appointed mechanism)"
+    pillar = ("carbon_accounting",)
+    unit_key = "firm"
+    frequency = "year"
+    licence = "EU Statutory Public Filing / Open Access"
+    redistribution = "open"
     outputs = ("eu_esrs_ixbrl_extracted.csv",)
     fiscal_years = (2024, 2025)
     workers = 4

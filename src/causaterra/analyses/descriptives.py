@@ -33,11 +33,18 @@ def coverage(
     binding_count_name: str = "binding_obs",
     table: str = "coverage",
 ) -> list[Table]:
-    """Units, unit-periods, non-missing counts and binding-treatment observations per group."""
-    aggs: dict = {"firms": ("ticker", "nunique"), "firm_years": ("ticker", "count")}
+    """Units, unit-periods, non-missing counts and (when a discrete treatment exists) binding-treatment obs per group."""
+    if by not in ctx.panel.columns:
+        return []
+    ucol = ctx.unit_col if ctx.unit_col in ctx.panel.columns else "ticker"
+    aggs: dict = {"firms": (ucol, "nunique"), "firm_years": (ucol, "count")}
     for obs_name, col in (count_cols or {}).items():
         if col in ctx.panel.columns:
             aggs[obs_name] = (col, "count")
-    binding = ctx.binding_value
-    aggs[binding_count_name] = ("Regime", lambda s: int((s == binding).sum()))
+    rcol = ctx.regime_col if (ctx.regime_col and ctx.regime_col in ctx.panel.columns) else (
+        "Regime" if "Regime" in ctx.panel.columns and ctx.design_type in ("absorbing_binary", "on_off") else None
+    )
+    if rcol is not None and ctx.design_type in ("absorbing_binary", "on_off"):
+        binding = ctx.binding_value
+        aggs[binding_count_name] = (rcol, lambda s: int((s == binding).sum()))
     return [Table(table, ctx.panel.groupby(by).agg(**aggs), index=True)]

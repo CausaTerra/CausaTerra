@@ -48,7 +48,7 @@ def run_study_cli(argv: list[str] | None = None) -> int:
     result = Study(spec).run(panel_path=panel_path)
     att = result.manifest.attrition
     print(f"[CausaTerra] Panel: {att['raw_rows']} rows, {att['raw_firms']} units; "
-          f"stacked: {att['stacked_rows']} rows, cohorts {att['stacked_cohorts']}")
+          f"stacked: {att.get('stacked_rows', 0)} rows, cohorts {att.get('stacked_cohorts', [])}")
     target = result.export(out_dir, include_report=not args.no_report)
     print(f"[CausaTerra] {len(result.tables)} tables ({','.join(spec.export_formats)}) and manifest written to {target}")
     return 0
@@ -92,6 +92,7 @@ def ingest_cli(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Fetch free and open sources into the CausaTerra data home.")
     parser.add_argument("--home", type=Path, default=None, help="Data home (default: $CAUSATERRA_HOME, else the repository data/ folder).")
     parser.add_argument("--sources", type=str, default=None, help="Comma-separated source names (default: all).")
+    parser.add_argument("--universe", type=Path, default=None, help="Target entity universe CSV/Parquet (required for Tier B scoped sources).")
     parser.add_argument("--refresh", action="store_true", help="Download again even when raw files exist.")
     parser.add_argument("--offline", action="store_true", help="Rebuild processed tables from raw files only.")
     parser.add_argument("--list", action="store_true", help="List the registered sources and exit.")
@@ -103,7 +104,7 @@ def ingest_cli(argv: list[str] | None = None) -> int:
     home = DataHome(args.home)
     names = [n.strip() for n in args.sources.split(",") if n.strip()] if args.sources else None
     try:
-        status = ingest(home, names, refresh=args.refresh, fetch=not args.offline)
+        status = ingest(home, names, refresh=args.refresh, fetch=not args.offline, universe=args.universe)
     except KeyError as exc:
         parser.error(str(exc.args[0]) if exc.args else str(exc))
     for name, st in status.items():
@@ -119,10 +120,17 @@ def extract_cli(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Extract a study's panel from the CausaTerra data home.")
     parser.add_argument("--config", type=Path, required=True, help="Study YAML config with an `extract:` section.")
     parser.add_argument("--home", type=Path, default=None, help="Data home (default: $CAUSATERRA_HOME, else the repository data/ folder).")
+    parser.add_argument("--public-deposit", action="store_true", help="Also emit a Zenodo-safe public panel with restricted columns redacted + SHA-256 verification manifest.")
     args = parser.parse_args(argv)
     spec = StudySpec.from_yaml(args.config)
     if not spec.extract:
         parser.error(f"{args.config} has no `extract:` section")
-    out = extract_panel(spec.extract, study_dir=args.config.resolve().parent, home=DataHome(args.home))
+    out = extract_panel(
+        spec.extract,
+        study_dir=args.config.resolve().parent,
+        home=DataHome(args.home),
+        public_deposit=True if args.public_deposit else None,
+        study_config_name=args.config.name,
+    )
     print(f"[Extract] Panel written to {out}")
     return 0

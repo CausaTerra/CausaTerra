@@ -40,6 +40,10 @@ class CDPC65Adapter(_LocalCSVAdapter):
     """CDP Climate Change C6.5 adapter with 50%/0%/100% hybrid SpendShare bounds."""
 
     name = "cdp_c65"
+    provider = "CDP Corporate Climate Change Questionnaire (C6.5)"
+    pillar = ("carbon_accounting",)
+    licence = "CDP Academic / Institutional Licence"
+    redistribution = "proprietary"
     default_filename = "cdp_c65.csv"
     missing_message = "[Paid/Academic Adapter] {filename} not found; SpendShare bounds need a CDP academic export."
 
@@ -57,6 +61,10 @@ class WRDSFinancialsAdapter(_LocalCSVAdapter):
     """WRDS / S&P Capital IQ / Compustat Global financials adapter."""
 
     name = "wrds_financials"
+    provider = "WRDS / S&P Compustat Global"
+    pillar = ("carbon_accounting", "climate", "greenops", "lcsa")
+    licence = "WRDS / S&P Institutional Subscription"
+    redistribution = "proprietary"
     default_filename = "wrds_financials.csv"
     missing_message = "[Paid Adapter] {filename} not found; no licensed financials loaded."
 
@@ -66,6 +74,10 @@ class IBESOutcomesAdapter(_LocalCSVAdapter):
     """I/B/E/S analyst dispersion and implied cost of equity adapter."""
 
     name = "ibes_outcomes"
+    provider = "Refinitiv / LSEG I/B/E/S"
+    pillar = ("carbon_accounting", "climate")
+    licence = "LSEG / WRDS Institutional Subscription"
+    redistribution = "proprietary"
     default_filename = "ibes_outcomes.csv"
     missing_message = "[Paid Adapter] {filename} not found; analyst dispersion and implied cost of equity need an I/B/E/S export."
 
@@ -75,6 +87,10 @@ class TRACESpreadsAdapter(_LocalCSVAdapter):
     """TRACE / Bloomberg bond OAS spread adapter."""
 
     name = "trace_spreads"
+    provider = "FINRA TRACE / Bloomberg Fixed Income"
+    pillar = ("carbon_accounting", "climate")
+    licence = "FINRA / Bloomberg Institutional Subscription"
+    redistribution = "proprietary"
     default_filename = "trace_spreads.csv"
     missing_message = "[Paid Adapter] {filename} not found; bond spreads need a TRACE/Bloomberg export."
 
@@ -84,6 +100,10 @@ class RepRiskShocksAdapter(_LocalCSVAdapter):
     """RepRisk / RavenPack shock indicator adapter."""
 
     name = "reprisk_shocks"
+    provider = "RepRisk ESG Risk Platform"
+    pillar = ("carbon_accounting", "climate", "lcsa")
+    licence = "RepRisk Institutional Subscription"
+    redistribution = "proprietary"
     default_filename = "reprisk_shocks.csv"
     missing_message = "[Paid Adapter] {filename} not found; no licensed shock indicators loaded."
 
@@ -93,6 +113,11 @@ class BaseDosDadosAdapter(BaseDataAdapter):
     """Optional BigQuery adapter for Base dos Dados (Brazil/LatAm sustainability extensions)."""
 
     name = "basedosdados"
+    provider = "Base dos Dados (Brazil public data lake)"
+    pillar = ("carbon_accounting", "climate", "lcsa")
+    licence = "CC-BY-4.0"
+    attribution = "Base dos Dados (basedosdados.org), CC BY 4.0"
+    redistribution = "open"
 
     def __init__(self, billing_project_id: str | None = None) -> None:
         self.billing_project_id = billing_project_id

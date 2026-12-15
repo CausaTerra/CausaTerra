@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "causaterra"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Reusable causal and life-cycle sustainability research framework for carbon accounting, climate, GreenOps and LCSA."
 readme = "README.md"
 license = { text = "MIT" }

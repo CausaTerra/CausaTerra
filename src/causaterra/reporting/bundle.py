@@ -135,5 +135,22 @@ class ReportBundle:
             lines.append(f"- `{fig.name}`")
         lines.append("")
 
+        # 5. Data licences & public deposit verdict
+        if self.manifest is not None and (self.manifest.deposit_verdict or self.manifest.data_sources):
+            verdict = self.manifest.deposit_verdict or {}
+            lines.append("## 5. Data Licences & Zenodo Deposit Checklist")
+            if verdict:
+                lines.append(f"- **Verdict:** `{verdict.get('verdict', 'UNSPECIFIED')}`")
+                lines.append(
+                    f"- **Full Panel Publicly Redistributable:** `{'Yes' if verdict.get('can_publish_full_panel') else 'No — use --public-deposit'}`"
+                )
+                for attr in verdict.get("attributions") or []:
+                    lines.append(f"- **Attribution:** {attr}")
+                restricted = verdict.get("restricted_columns") or {}
+                if restricted:
+                    cols_str = ", ".join(f"`{c}`" for c in sorted(restricted))
+                    lines.append(f"- **Restricted Columns (redact for Zenodo):** {cols_str}")
+            lines.append("")
+
         target.write_text("\n".join(lines), encoding="utf-8")
         return target

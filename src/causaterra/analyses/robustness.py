@@ -48,7 +48,8 @@ def placebo_loo(
     if outcome not in st.columns:
         return []
 
-    pre_only = st[st["year"] < st["cohort_c"]].copy()
+    tcol = ctx.time_col if (ctx.time_col and ctx.time_col in st.columns) else "year"
+    pre_only = st[st[tcol] < st["cohort_c"]].copy()
     pre_window = int(-st["rel_time"].min()) if "rel_time" in st.columns and not st.empty else 0
     if shifts is None:
         shifts = list(range(2, pre_window))
@@ -58,7 +59,7 @@ def placebo_loo(
     x = ["Fake_Treat_x_Post"] + controls_present
     sample_req = [outcome] + ([heterogeneity] if heterogeneity else [])
     for shift in [s for s in shifts if s < pre_window]:
-        pre_only["Fake_Post"] = (pre_only["year"] >= (pre_only["cohort_c"] - shift)).astype(int)
+        pre_only["Fake_Post"] = (pre_only[tcol] >= (pre_only["cohort_c"] - shift)).astype(int)
         pre_only["Fake_Treat_x_Post"] = pre_only["Treat"] * pre_only["Fake_Post"]
         sample = pre_only.dropna(subset=sample_req)
         res = ec.fit_twoway_fe_ols(sample, outcome, x, **ctx.fit_kwargs())
@@ -123,6 +124,9 @@ def heckman(
             bootstrap_col=ctx.bootstrap_col,
             n_boot=ctx.n_boot,
             seed=ctx.seed,
+            sector_col=ctx.sector_col,
+            time_col=ctx.time_col or "year",
+            unit_col=ctx.unit_col,
         )
         if not res:
             continue

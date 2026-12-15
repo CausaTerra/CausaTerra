@@ -36,25 +36,44 @@ class AnalysisContext:
     out_dir: Path
     n_boot: int = 999
     seed: int = 42
+    unit_col: str = "ticker"
+    time_col: str | None = "year"
+    sector_col: str | None = "sector"
+    regime_col: str | None = "Regime"
+    design_type: str = "absorbing_binary"
     cluster1_col: str = "jurisdiction"
     cluster2_col: str = "ticker"
     bootstrap_col: str = "jurisdiction"
-    binding_value: int = 2
+    binding_value: int | float = 2
     controls: list[str] = field(default_factory=list)
 
     @classmethod
     def from_spec(cls, spec: Any, panel: pd.DataFrame, stacked: pd.DataFrame, out_dir: Path) -> AnalysisContext:
         """Build a context from a `StudySpec`."""
+        design = spec.resolved_design() if hasattr(spec, "resolved_design") else None
+        dtype = design.type if design is not None else "absorbing_binary"
+        rcol = design.treatment_col if (design is not None and design.type in ("absorbing_binary", "on_off")) else spec.regime_col
+        bval = design.treated_value if design is not None else spec.binding_value
+
+        c1 = spec.jurisdiction_col if (spec.jurisdiction_col and spec.jurisdiction_col in panel.columns) else spec.unit_col
+        c2 = spec.cluster_secondary_col if (spec.cluster_secondary_col and spec.cluster_secondary_col in panel.columns) else spec.unit_col
+        bcol = spec.bootstrap_cluster_col if (spec.bootstrap_cluster_col and spec.bootstrap_cluster_col in panel.columns) else c1
+
         return cls(
             panel=panel,
             stacked=stacked,
             out_dir=Path(out_dir),
             n_boot=spec.reps,
             seed=spec.seed,
-            cluster1_col=spec.jurisdiction_col,
-            cluster2_col=spec.cluster_secondary_col,
-            bootstrap_col=spec.bootstrap_cluster_col,
-            binding_value=spec.binding_value,
+            unit_col=spec.unit_col,
+            time_col=spec.time_col,
+            sector_col=spec.sector_col,
+            regime_col=rcol,
+            design_type=dtype,
+            cluster1_col=c1,
+            cluster2_col=c2,
+            bootstrap_col=bcol,
+            binding_value=bval,
             controls=list(spec.controls),
         )
 
@@ -66,6 +85,7 @@ class AnalysisContext:
             "bootstrap_col": self.bootstrap_col,
             "n_boot": self.n_boot if n_boot is None else n_boot,
             "seed": self.seed,
+            "unit_col": self.unit_col,
         }
 
     def present_controls(self, frame: pd.DataFrame, controls: list[str] | None = None) -> list[str]:

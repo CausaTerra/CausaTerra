@@ -66,16 +66,31 @@ def _norm_plain(s: object) -> str:
     return re.sub(r"[^a-z0-9]", "", s)
 
 
+EU_ISO3 = frozenset(
+    {
+        "AUT", "BEL", "BGR", "HRV", "CYP", "CZE", "DNK", "EST", "FIN", "FRA", "DEU", "GRC",
+        "HUN", "IRL", "ITA", "LVA", "LTU", "LUX", "MLT", "NLD", "POL", "PRT", "ROU", "SVK",
+        "SVN", "ESP", "SWE",
+    }
+)
+
+
 def read_universe(home: DataHome) -> pd.DataFrame:
-    if not home.universe.exists():
-        raise SourceUnavailable(f"no firm universe at {home.universe}")
-    return pd.read_csv(home.universe)
+    try:
+        return home.read_entity("firms")
+    except FileNotFoundError:
+        raise SourceUnavailable(f"no firm spine at {home.entity_path('firms')} or {home.universe}") from None
 
 
 @register_source
 class EUOSF(Source):
     name = "eu_osf"
     provider = "OSF corporate-sustainability-tracker (osf.io), ESRS-aligned indicators 2014-2023"
+    pillar = ("carbon_accounting",)
+    unit_key = "firm"
+    frequency = "year"
+    licence = "CC-BY-4.0"
+    redistribution = "open"
     outputs = ("eu_firm_crosswalk.csv", "eu_osf_esrs_indicators_long.csv", "eu_osf_esg_panel.csv")
 
     def fetch(self, home: DataHome, *, refresh: bool = False) -> list[Path]:
@@ -84,30 +99,44 @@ class EUOSF(Source):
 
     def crosswalk(self, home: DataHome) -> pd.DataFrame:
         uni = read_universe(home)
-        eu = uni[uni["jurisdiction"] == EU_JURISDICTION].copy()
+        if "country_iso3" in uni.columns:
+            eu = uni[uni["country_iso3"].isin(EU_ISO3)].copy()
+        elif "jurisdiction" in uni.columns:
+            eu = uni[uni["jurisdiction"] == EU_JURISDICTION].copy()
+        else:
+            eu = uni.copy()
         comp = pd.read_csv(home.raw(self.name) / "osf_companies.csv")[
             ["firm", "isin", "name", "country", "primary_sics_sector"]
         ].drop_duplicates()
         comp["norm"] = comp["name"].map(norm_company_name)
+        isin_lookup = {
+            str(row["isin"]).strip(): row
+            for row in comp.dropna(subset=["isin"]).drop_duplicates("isin").to_dict("records")
+        }
         lookup = comp.drop_duplicates("norm").set_index("norm").to_dict("index")
+        unit_col = "ticker" if "ticker" in eu.columns else "firm_id"
+        hint_col = next((c for c in ("company_hint", "company_name", "name", unit_col) if c in eu.columns), unit_col)
         rows = []
         for _, r in eu.iterrows():
-            n = norm_company_name(r["company_hint"])
-            hit = lookup.get(n) or lookup.get(OSF_NAME_ALIASES.get(n, ""))
+            hit = None
+            if "isin" in eu.columns and pd.notna(r.get("isin")):
+                hit = isin_lookup.get(str(r["isin"]).strip())
+            n = norm_company_name(r[hint_col])
+            if not hit:
+                hit = lookup.get(n) or lookup.get(OSF_NAME_ALIASES.get(n, ""))
             if not hit:
                 candidates = [k for k in lookup if len(n) >= 5 and (n in k or k in n)]
                 if candidates:
                     hit = lookup[candidates[0]]
             rows.append(
                 {
-                    "ticker": r["ticker"],
-                    "company_hint": r["company_hint"],
-                    "sector": r["sector"],
-                    "cohort_role": r.get("cohort_role"),
+                    "ticker": r[unit_col],
+                    "company_hint": r[hint_col],
+                    "sector": r.get("sector"),
                     "osf_firm_id": hit["firm"] if hit else None,
                     "osf_name": hit["name"] if hit else None,
-                    "isin": hit["isin"] if hit else None,
-                    "country": hit["country"] if hit else None,
+                    "isin": hit["isin"] if hit else r.get("isin"),
+                    "country": hit["country"] if hit else r.get("country_iso3"),
                     "sics_sector": hit["primary_sics_sector"] if hit else None,
                 }
             )
@@ -171,6 +200,11 @@ def flag_scale_jumps(df: pd.DataFrame, col: str, unit_col: str = "ticker", facto
 class EUOSFClean(Source):
     name = "eu_osf_clean"
     provider = "Derived from eu_osf"
+    pillar = ("carbon_accounting",)
+    unit_key = "firm"
+    frequency = "year"
+    licence = "CC-BY-4.0"
+    redistribution = "open"
     depends_on = ("eu_osf",)
     outputs = ("eu_osf_esg_panel_clean.csv",)
 
@@ -205,6 +239,11 @@ class EUOSFClean(Source):
 class EUEmissionReportsBenchmark(StagedSource):
     name = "eu_emission_reports_benchmark"
     provider = "Hugging Face dataset nopperl/corporate-emission-reports (EuroStoxx subset), compared with eu_osf_clean"
+    pillar = ("carbon_accounting",)
+    unit_key = "firm"
+    frequency = "year"
+    licence = "CC-BY-4.0"
+    redistribution = "open"
     download_from = "the Hugging Face dataset nopperl/corporate-emission-reports (parquet)"
     depends_on = ("eu_osf_clean",)
     reference_files = ("hf_corp_emissions.parquet",)

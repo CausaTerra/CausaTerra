@@ -3,24 +3,14 @@ causaterra.warehouse.extract
 Build a study's panel from the data home and write it into the study's own folder.
 
 The study's `extract:` config section names its firm universe and its own rules; the
-panel is assembled from the data home's processed tables for that universe only (so
-cross-firm quantities such as the ex-ante median use the study's firms), then optionally
-cut to years and columns. Next to the panel, `<panel>.provenance.json` records the data
-home, every processed file read with its SHA-256 and when it was fetched and built.
+panel is assembled from the data home's processed tables for that universe only, then
+optionally cut to years and columns. Next to the panel, `<panel>.provenance.json` records
+the data home, **only** the exact processed/study files actually read by the recipe with
+their SHA-256, each source's `DataMeta` licence, and a Zenodo redistribution verdict.
 
-    extract:
-      recipe: carbon_accounting
-      universe: data/universe.csv          # unit, jurisdiction, sector, cohort labels
-      regime_rules: data/regime_rules.csv   # jurisdiction, cohort_contains, start, end, regime
-      ex_ante_base_years: [2018, 2019]
-      overlays:                             # further firm-year files; `study: true` = in the study folder
-        - {file: market_proxies.csv}
-        - {file: data/bridge.csv, study: true, coalesce: {lei: [esef_lei]}}
-      years: [2014, 2026]                   # optional
-      columns: [ticker, year, CMW, ...]     # optional
-      out: data/panel.csv
-
-Relative study paths resolve against the config file's folder.
+When `public_deposit=True` (or `--public-deposit` on the CLI), `extract_panel` also emits
+a Zenodo-safe `<stem>_public.<ext>` (redacting `fetch_only` and `proprietary` columns)
+plus `<panel>.public_deposit.json` with per-column SHA-256 hashes and rebuild commands.
 """
 
 from __future__ import annotations
@@ -31,12 +21,23 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import pandas as pd
-
-from causaterra.warehouse.home import DataHome
+from causaterra.core.licence import DataMeta, evaluate_deposit_verdict, split_public_deposit
+from causaterra.warehouse.home import DataHome, write_table_file
+from causaterra.warehouse.sources import source_for_output
 
 RECIPES = ("carbon_accounting",)
-EXTRACT_KEYS = {"recipe", "universe", "regime_rules", "ex_ante_base_years", "overlays", "years", "columns", "out", "recipe_options"}
+EXTRACT_KEYS = {
+    "recipe",
+    "universe",
+    "regime_rules",
+    "ex_ante_base_years",
+    "overlays",
+    "years",
+    "columns",
+    "out",
+    "recipe_options",
+    "public_deposit",
+}
 
 
 def _sha256(path: Path) -> str:
@@ -69,7 +70,83 @@ def carbon_accounting_recipe(cfg: dict[str, Any], home: DataHome, study_dir: Pat
     )
 
 
-def extract_panel(cfg: dict[str, Any], *, study_dir: Path, home: DataHome | None = None) -> Path:
+def _resolve_consumed_sources(
+    recipe: Any, home: DataHome, catalog: dict[str, Any], present_columns: set[str]
+) -> tuple[list[DataMeta], dict[str, list[str]], set[str]]:
+    """
+    Map exact consumed files in `recipe.consumed_files` to `DataMeta` definitions,
+    `column_origins` (`column -> [source_name, ...]`), and consumed catalog source names.
+    """
+    overlay_by_resolved: dict[Path, Any] = {}
+    for ov in getattr(recipe, "overlays", ()):
+        p = recipe.path(ov.file)
+        if p is not None and p.exists():
+            overlay_by_resolved[p.resolve()] = ov
+
+    # Map relative catalog file paths -> (source_name, meta_dict)
+    catalog_file_map: dict[Path, tuple[str, dict[str, Any] | None]] = {}
+    for src_name, entry in catalog.items():
+        build_info = entry.get("build") or {}
+        meta_dict = build_info.get("meta")
+        for rel_file in (build_info.get("files") or {}).keys():
+            catalog_file_map[(home.root / rel_file).resolve()] = (src_name, meta_dict)
+
+    metas: dict[str, DataMeta] = {}
+    col_origins: dict[str, list[str]] = {}
+    consumed_catalog_sources: set[str] = set()
+
+    for fpath in recipe.consumed_files:
+        resolved = fpath.resolve()
+        meta: DataMeta
+        if resolved in overlay_by_resolved:
+            ov = overlay_by_resolved[resolved]
+            src_obj = source_for_output(resolved.name)
+            if src_obj is not None and ov.licence == "unspecified" and ov.redistribution == "open" and not ov.provider:
+                meta = src_obj.meta
+                consumed_catalog_sources.add(src_obj.name)
+            else:
+                ov_name = f"overlay:{resolved.stem}"
+                meta = DataMeta(
+                    name=ov_name,
+                    provider=ov.provider or resolved.name,
+                    licence=ov.licence,
+                    redistribution=ov.redistribution,
+                    tier="local" if not resolved.is_relative_to(home.root) else "bulk",
+                )
+        elif resolved in catalog_file_map:
+            src_name, meta_dict = catalog_file_map[resolved]
+            consumed_catalog_sources.add(src_name)
+            if meta_dict:
+                meta = DataMeta.from_dict(meta_dict)
+            else:
+                src_obj = source_for_output(resolved.name)
+                meta = src_obj.meta if src_obj is not None else DataMeta(name=src_name)
+        else:
+            src_obj = source_for_output(resolved.name)
+            if src_obj is not None:
+                meta = src_obj.meta
+                consumed_catalog_sources.add(src_obj.name)
+            else:
+                meta = DataMeta(name=resolved.stem, provider=resolved.name)
+
+        metas[meta.name] = meta
+        for col in sorted(recipe.file_columns.get(resolved, set())):
+            if col in present_columns:
+                origins = col_origins.setdefault(col, [])
+                if meta.name not in origins:
+                    origins.append(meta.name)
+
+    return [metas[k] for k in sorted(metas)], col_origins, consumed_catalog_sources
+
+
+def extract_panel(
+    cfg: dict[str, Any],
+    *,
+    study_dir: Path,
+    home: DataHome | None = None,
+    public_deposit: bool | None = None,
+    study_config_name: str = "study.yaml",
+) -> Path:
     """Assemble the study's panel from the data home; write it and its provenance; return the panel path."""
     unknown = set(cfg) - EXTRACT_KEYS
     if unknown:
@@ -98,28 +175,70 @@ def extract_panel(cfg: dict[str, Any], *, study_dir: Path, home: DataHome | None
 
     out = Path(cfg["out"])
     out = out if out.is_absolute() else study_dir / out
-    out.parent.mkdir(parents=True, exist_ok=True)
-    panel.to_csv(out, index=False)
+    write_table_file(panel, out)
 
     catalog = home.catalog()
-    read = sorted(p for p in home.processed.glob("*") if p.is_file())
-    provenance = {
+    proc_root = home.processed.resolve()
+    consumed_proc = sorted(
+        {p for p in recipe.consumed_files if p.is_file() and p.resolve().is_relative_to(proc_root)},
+        key=lambda p: p.name,
+    )
+    consumed_study_overlays = sorted(
+        {p for p in recipe.consumed_files if p.is_file() and not p.resolve().is_relative_to(proc_root)},
+        key=lambda p: str(p),
+    )
+
+    metas, col_origins, consumed_cat_names = _resolve_consumed_sources(
+        recipe, home, catalog, set(panel.columns)
+    )
+    verdict = evaluate_deposit_verdict(metas, col_origins)
+
+    study_input_paths = [
+        recipe.universe,
+        *([recipe.regime_rules] if isinstance(recipe.regime_rules, Path) else []),
+        *consumed_study_overlays,
+    ]
+    provenance: dict[str, Any] = {
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "recipe": recipe_name,
         "data_home": str(home.root),
         "panel": {"file": out.name, "sha256": _sha256(out), "rows": int(len(panel)), "columns": int(panel.shape[1])},
-        "study_inputs": {
-            str(p): _sha256(p)
-            for p in [recipe.universe, *([recipe.regime_rules] if isinstance(recipe.regime_rules, Path) else [])]
+        "study_inputs": {str(p): _sha256(p) for p in study_input_paths if Path(p).is_file()},
+        "processed_files": {p.name: _sha256(p) for p in consumed_proc},
+        "data_sources": [m.to_dict() for m in metas],
+        "column_origins": col_origins,
+        "deposit_verdict": verdict,
+        "catalog": {
+            name: {k: {"at_utc": v.get("at_utc")} for k, v in entry.items()}
+            for name, entry in catalog.items()
+            if name in consumed_cat_names
         },
-        "processed_files": {p.name: _sha256(p) for p in read},
-        "catalog": {name: {k: {"at_utc": v.get("at_utc")} for k, v in entry.items()} for name, entry in catalog.items()},
         "config": cfg,
     }
+
+    want_public = bool(cfg.get("public_deposit", False)) if public_deposit is None else bool(public_deposit)
+    if want_public:
+        public_df, dep_manifest = split_public_deposit(
+            panel,
+            key_cols=(recipe.unit_col, recipe.time_col),
+            verdict=verdict,
+            study_config=study_config_name,
+        )
+        pub_path = out.with_name(f"{out.stem}_public{out.suffix}")
+        write_table_file(public_df, pub_path)
+        dep_manifest_path = out.with_suffix(out.suffix + ".public_deposit.json")
+        dep_manifest["public_panel_file"] = pub_path.name
+        dep_manifest_path.write_text(json.dumps(dep_manifest, indent=2, default=str), encoding="utf-8")
+        provenance["public_deposit"] = {
+            "public_panel": pub_path.name,
+            "manifest": dep_manifest_path.name,
+            "redacted_columns": dep_manifest["redacted_columns"],
+        }
+
     out.with_suffix(out.suffix + ".provenance.json").write_text(
         json.dumps(provenance, indent=2, default=str), encoding="utf-8"
     )
     return out
 
 
-__all__ = ["extract_panel"]
+__all__ = ["EXTRACT_KEYS", "RECIPES", "carbon_accounting_recipe", "extract_panel"]

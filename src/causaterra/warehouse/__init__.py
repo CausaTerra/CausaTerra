@@ -9,7 +9,13 @@ its own folder.
 """
 
 from causaterra.warehouse.extract import extract_panel
-from causaterra.warehouse.home import ENV_VAR, DataHome
+from causaterra.warehouse.home import (
+    ENV_VAR,
+    DataHome,
+    read_table_file,
+    resolve_table_path,
+    write_table_file,
+)
 from causaterra.warehouse.sources import (
     Source,
     SourceUnavailable,
@@ -18,6 +24,7 @@ from causaterra.warehouse.sources import (
     ingest,
     list_sources,
     register_source,
+    source_for_output,
 )
 
 __all__ = [
@@ -30,5 +37,9 @@ __all__ = [
     "get_source",
     "ingest",
     "list_sources",
+    "read_table_file",
     "register_source",
+    "resolve_table_path",
+    "source_for_output",
+    "write_table_file",
 ]

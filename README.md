@@ -21,14 +21,16 @@ The repository holds code only. Fetched data lives in the data home (git-ignored
 
 ## Status
 
-Pre-release (`0.1.0.dev0`). The import package is `causaterra`.
+Version `0.1.0`. The import package is `causaterra`.
 
-- **Data home and sources** (`causaterra.warehouse`): a source registry that fetches into `raw/` and builds `processed/` tables offline, a catalog with SHA-256 for every file, `causaterra-ingest` and `causaterra-extract`.
+- **Data home and multi-entity Parquet spine** (`causaterra.warehouse`, `causaterra.core.keys`): linked Parquet entity tables (`firms`, `facilities`, `grid_regions`, `sectors`, `cloud_regions`, interval-dated `entity_links`) preserving leading-zero IDs (CIK, NACE, NAICS, company numbers), ratio-safe cross-grain rollups (`sum`, `weighted_mean`, `ratio_of_sums` + `min_coverage`), a source registry (`bulk` Tier A and `--universe` `scoped` Tier B), `causaterra-ingest`, and `causaterra-extract`.
+- **Three-tier licence governance & Zenodo deposit splitting** (`causaterra.core.licence`): every source and local overlay declares `open` | `fetch_only` | `proprietary`; `causaterra-extract --public-deposit` emits a Zenodo-safe public panel with restricted columns redacted alongside per-column SHA-256 verification hashes and rebuild commands.
+- **Unified `StudySpec` v2 & pluggable `design:`** (`causaterra.core.spec`, `causaterra.core.study`): runs causal panel studies (`absorbing_binary`, `on_off`, `continuous_dose`) as well as non-causal cross-sectional/longitudinal assessments (`design: {type: none}`) without requiring unused dimensions.
 - **Analyses** (`causaterra.analyses`): reusable table builders (`descriptives`, `coverage`, `did`, `psm`, `eb_balance`, `event_study`, `moderation`, `placebo_loo`, `heckman`, `leadlag`, `iv`). A study lists them by name; you can register your own.
-- **Domain packs** (`causaterra.packs`): metrics with inputs, units, pillar and sign direction, plus named table sets (presets). `carbon_accounting` is available; `climate`, `greenops` and `lcsa` are planned.
-- **Provenance**: every run writes `run_manifest.json` (SHA-256 of inputs, config and outputs, seed, sample attrition, the tables produced) and `replication_report.md`.
+- **Domain packs & metric lineage** (`causaterra.packs`, `causaterra.core.metrics`): metrics with inputs, units, pillar, sign direction, and `measurement_basis` (`physical` | `spend_scaled` | `hybrid` | `financial`) for automatic common-driver detection. `carbon_accounting` is available; `lcsa`, `climate`, and `greenops` are next.
+- **Provenance**: every run writes `run_manifest.json` (SHA-256 of inputs, config and outputs, seed, sample attrition, consumed data licences, Zenodo deposit verdict, and tables produced) and `replication_report.md`.
 - **Golden-file test** (`tests/test_golden.py`): two synthetic cases lock all 13 `carbon_accounting` tables to 1e-9, so a refactor that changes any number fails.
-- **Next:** the remaining free sources (company registries, filings, financials, market data, grid and facility emissions) and a universe built from open identifier registries well beyond the current jurisdictions; entity keys and data licences in the manifest; Callaway–Sant'Anna, imputation and joint multi-outcome estimators; the `climate`, `greenops` and `lcsa` packs.
+- **Next:** remaining global registries and filings (`v0.1.x` onto the Parquet entity spine); Callaway–Sant'Anna, Borusyak–Jaravel–Spiess imputation and Romano–Wolf joint multi-outcome estimators (`v0.2.0`); the `lcsa` (`v0.3.0`), `climate` (`v0.4.0`), and `greenops` (`v0.5.0`) packs.
 
 ## Using CausaTerra from a study
 
@@ -56,7 +58,7 @@ extract:
 
 ```powershell
 uv pip install -e D:\path\to\CausaTerra
-causaterra-extract --config study.yaml
+causaterra-extract --config study.yaml --public-deposit
 causaterra-run --config study.yaml
 causaterra-verify --manifest outputs\run_manifest.json
 ```
@@ -107,6 +109,7 @@ CausaTerra fetches free and open data into its data home (`data/` in a source ch
 ```powershell
 causaterra-ingest --list
 causaterra-ingest --sources eu_osf,eu_osf_clean
+causaterra-ingest --sources yfinance_earnings_history --universe study\data\universe.csv
 causaterra-ingest --offline          # rebuild processed tables from what is already downloaded
 ```
 
@@ -124,7 +127,12 @@ Carbon-accounting sources so far:
 | `eu_emission_reports_benchmark` | Hugging Face `nopperl/corporate-emission-reports`, 2022 comparison | `reference/`, staged |
 | `climate_trace_baselines` | Climate TRACE v6 country emissions | API |
 | `esrs_ixbrl` | ESEF/ESRS annual reports; French packages from the AMF BDIF | API + `raw/esrs_ixbrl/` |
-| `report_pdfs` | CDP Climate Change responses and sustainability report PDFs | `raw/report_pdfs/` |
+| `report_pdfs` | CDP Climate Change responses and sustainability report PDFs | `raw/report_pdfs/` (scoped) |
+| `sbti_targets` | SBTi Public Target Dashboard (`sbti_scope3_target`, `sbti_net_zero`) | downloaded (`fetch_only`) |
+| `fred_synthetic_oas` | FRED ICE BofA Corporate OAS indices (`BAMLC0A1CAAA`–`BAMLH0A0HYM2`) | API (`fetch_only`) |
+| `public_enforcement` | US EPA ECHO & UK Environment Agency enforcement registers (`Shock_t1`) | API, `--universe` (`open`) |
+| `gdelt_controversy` | GDELT DOC 2.0 / BigQuery GKG environmental media salience (`Shock_gdelt_t1`) | API, `--universe` (`open`) |
+| `yfinance_earnings_history` | Historical quarterly actual vs. consensus EPS surprise (`Disp_eps_surprise_t1`) | API, `--universe` (`fetch_only`) |
 
 Staged sources name the file they need and where to get it when it is missing.
 

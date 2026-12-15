@@ -7,11 +7,14 @@ own folders (`causaterra.warehouse.extract`).
 Layout:
     <home>/
       .env                 credentials for free-access APIs (API keys, account tokens)
-      universe.csv         master firm list: ticker, company_hint, jurisdiction, sector, ...
-      catalog.json         per source: when fetched/built, files with SHA-256, package version
+      entities/            Parquet entity spine (`firms.parquet`, `facilities.parquet`,
+                           `grid_regions.parquet`, `sectors.parquet`, `cloud_regions.parquet`,
+                           `entity_links.parquet`)
+      universe.csv         legacy master firm list fallback (superseded by `entities/firms.parquet`)
+      catalog.json         per source: when fetched/built, files with SHA-256, DataMeta, package version
       reference/           hand-staged downloads (factor workbooks, index lists)
       raw/<source>/        immutable downloads, as received
-      processed/           one normalized table set per source (the assembly inputs)
+      processed/           normalized tables per source (`.parquet` preferred; `.csv` supported)
       panels/              assembled panels
 
 The home is `$CAUSATERRA_HOME` when set; else the repository's `data/` folder when
@@ -27,6 +30,10 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+import pandas as pd
+
+from causaterra.core.keys import ENTITY_TABLES, preserve_string_identifiers
 
 ENV_VAR = "CAUSATERRA_HOME"
 _REPO_ROOT = Path(__file__).resolve().parents[3]  # src/causaterra/warehouse/home.py -> repository
@@ -49,6 +56,56 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def resolve_table_path(folder: Path, name: str | Path) -> Path:
+    """
+    Resolve a table inside `folder`, preferring an exact match first, then `<stem>.parquet`,
+    then `<stem>.csv` so Parquet and CSV sources interoperate seamlessly.
+    """
+    p = Path(name)
+    if p.is_absolute():
+        if p.exists():
+            return p
+        stem_p = p.with_suffix(".parquet")
+        if stem_p.exists():
+            return stem_p
+        stem_c = p.with_suffix(".csv")
+        if stem_c.exists():
+            return stem_c
+        return p
+
+    exact = folder / p
+    if exact.exists():
+        return exact
+    pq = folder / p.with_suffix(".parquet")
+    if pq.exists():
+        return pq
+    csv = folder / p.with_suffix(".csv")
+    if csv.exists():
+        return csv
+    return exact
+
+
+def read_table_file(path: str | Path, **csv_kwargs: Any) -> pd.DataFrame:
+    """Read a `.parquet` or `.csv` table, preserving string identifier types."""
+    p = Path(path)
+    if p.suffix.lower() == ".parquet":
+        return pd.read_parquet(p)
+    csv_kwargs.setdefault("low_memory", False)
+    return pd.read_csv(p, **csv_kwargs)
+
+
+def write_table_file(df: pd.DataFrame, path: str | Path) -> Path:
+    """Write `df` to `.parquet` (preserving string identifier leading zeros) or `.csv`."""
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    if p.suffix.lower() == ".parquet":
+        clean = preserve_string_identifiers(df)
+        clean.to_parquet(p, index=False)
+    else:
+        df.to_csv(p, index=False)
+    return p
+
+
 class DataHome:
     def __init__(self, root: str | Path | None = None):
         if root is None:
@@ -58,10 +115,34 @@ class DataHome:
     def __repr__(self) -> str:
         return f"DataHome({str(self.root)!r})"
 
-    # Folders -----------------------------------------------------------------
+    # Folders & Entity Spine --------------------------------------------------
+    @property
+    def entities(self) -> Path:
+        """Directory holding the Parquet multi-entity spine (`firms`, `facilities`, `entity_links`, ...)."""
+        return self._dir("entities")
+
+    def entity_path(self, kind: str) -> Path:
+        if kind not in ENTITY_TABLES:
+            raise ValueError(f"Unknown entity table {kind!r}; expected one of {sorted(ENTITY_TABLES)}.")
+        return self.entities / f"{kind}.parquet"
+
+    def write_entity(self, kind: str, df: pd.DataFrame) -> Path:
+        """Validate minimum schema, preserve leading-zero string IDs, and write `entities/<kind>.parquet`."""
+        path = self.entity_path(kind)
+        return write_table_file(preserve_string_identifiers(df), path)
+
+    def read_entity(self, kind: str) -> pd.DataFrame:
+        """Read `entities/<kind>.parquet` (falling back to legacy `universe.csv` for `'firms'` if needed)."""
+        path = self.entity_path(kind)
+        if path.exists():
+            return preserve_string_identifiers(pd.read_parquet(path))
+        if kind == "firms" and self.universe.exists():
+            return preserve_string_identifiers(pd.read_csv(self.universe, dtype=str))
+        raise FileNotFoundError(f"Entity table {kind!r} not found at {path}")
+
     @property
     def universe(self) -> Path:
-        """The master firm list sources map provider records onto (unit id, name, jurisdiction, sector, ...)."""
+        """Legacy master firm list path (`<home>/universe.csv`); new sources use `entities/firms.parquet`."""
         return self.root / "universe.csv"
 
     @property
@@ -83,6 +164,9 @@ class DataHome:
         path = self.root.joinpath(*parts)
         path.mkdir(parents=True, exist_ok=True)
         return path
+
+    def resolve_processed(self, name: str | Path) -> Path:
+        return resolve_table_path(self.processed, name)
 
     # Credentials -------------------------------------------------------------
     def credential(self, name: str) -> str | None:
@@ -132,4 +216,11 @@ class DataHome:
         return entry[stage]
 
 
-__all__ = ["DataHome", "ENV_VAR", "default_home"]
+__all__ = [
+    "DataHome",
+    "ENV_VAR",
+    "default_home",
+    "read_table_file",
+    "resolve_table_path",
+    "write_table_file",
+]

@@ -7,7 +7,20 @@ carbon accounting, climate, GreenOps and LCSA.
 from __future__ import annotations
 
 from causaterra import adapters, analyses, cli, core, econometrics, packs, plugins, reporting, warehouse
-from causaterra.core import RunManifest, Study, StudyResult, StudySpec
+from causaterra.core import (
+    DataMeta,
+    DesignSpec,
+    EntityCrosswalk,
+    RollupRule,
+    RunManifest,
+    Study,
+    StudyResult,
+    StudySpec,
+    evaluate_deposit_verdict,
+    rollup_panel,
+    split_public_deposit,
+    verify_public_deposit,
+)
 from causaterra.econometrics import (
     build_stacked_panel,
     compute_smd_balance,
@@ -29,12 +42,14 @@ from causaterra.core.metrics import (
     list_metrics,
     register_metric,
     resolve_metrics,
+    shared_input_lineage,
+    transitive_inputs,
 )
 from causaterra.packs.carbon_accounting import compute_cmw
 from causaterra.plugins import BaseDataAdapter, get_adapter, list_adapters, register_adapter
 from causaterra.reporting import ReportBundle
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0"
 
 __all__ = [
     "__version__",
@@ -46,6 +61,7 @@ __all__ = [
     "packs",
     "plugins",
     "reporting",
+    "warehouse",
     # Low-level functional API
     "build_stacked_panel",
     "compute_cmw",
@@ -61,14 +77,22 @@ __all__ = [
     "winsorize_series",
     # Framework API
     "BaseDataAdapter",
+    "DataMeta",
+    "DesignSpec",
+    "EntityCrosswalk",
     "ReportBundle",
+    "RollupRule",
     "RunManifest",
     "Study",
     "StudyResult",
     "StudySpec",
+    "evaluate_deposit_verdict",
     "get_adapter",
     "list_adapters",
     "register_adapter",
+    "rollup_panel",
+    "split_public_deposit",
+    "verify_public_deposit",
     # Metric registry
     "Metric",
     "MetricInputError",
@@ -77,4 +101,6 @@ __all__ = [
     "list_metrics",
     "register_metric",
     "resolve_metrics",
+    "shared_input_lineage",
+    "transitive_inputs",
 ]

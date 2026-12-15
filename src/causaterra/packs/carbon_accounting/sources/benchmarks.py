@@ -101,6 +101,11 @@ def _summary(cat, desc, unit, values: pd.Series, source: str, scale: float | Non
 class OpenLCAPhysicalFactors(StagedSource):
     name = "open_lca_physical_factors"
     provider = "Derived from UK DESNZ factors, EXIOBASE 3 hybrid MR-HIOT and USEEIO v1.4"
+    pillar = ("carbon_accounting", "lcsa")
+    unit_key = "sector"
+    frequency = "year"
+    licence = "CC-BY-SA-4.0 / OGL-UK-3.0 / US Public Domain"
+    redistribution = "open"
     depends_on = ("uk_desnz_factors", "exiobase_hiot_extensions", "useeio_factors")
     optional_reference_files = ("MR_HIOT_2011_v3_3_18_principal_production.csv",)
     outputs = ("open_lca_physical_factors.csv",)
@@ -171,6 +176,11 @@ class OpenLCAPhysicalFactors(StagedSource):
 class EXIOBASELeontiefBenchmarks(StagedSource):
     name = "exiobase_leontief_benchmarks"
     provider = "EXIOBASE 3 (v3.11.2, 2024): Leontief GHG shares and energy intensities per region x sector"
+    pillar = ("carbon_accounting", "lcsa")
+    unit_key = "sector"
+    frequency = "year"
+    licence = "CC-BY-SA-4.0"
+    redistribution = "open"
     download_from = "tables computed from the EXIOBASE 3.11.2 monetary MRIO (theta1 GHG shares; energy per EUR)"
     reference_files = ("exiobase_2024_leontief_theta1.csv", "exiobase_2024_9800_sectors_lcsa.csv")
     outputs = ("exiobase_2024_leontief_benchmarks.csv",)
@@ -212,6 +222,11 @@ class EXIOBASELeontiefBenchmarks(StagedSource):
 class ClimateTraceBaselines(Source):
     name = "climate_trace_baselines"
     provider = "Climate TRACE v6 country emissions API (CC BY 4.0)"
+    pillar = ("carbon_accounting", "climate", "lcsa")
+    unit_key = "grid_region"
+    frequency = "year"
+    licence = "CC-BY-4.0"
+    redistribution = "open"
     outputs = ("climatetrace_jurisdiction_baselines.csv",)
     since, to = 2022, 2024
 

@@ -404,6 +404,12 @@ def summarize_report_rows(cat_df: pd.DataFrame) -> pd.DataFrame:
 class ReportPDFs(Source):
     name = "report_pdfs"
     provider = "Public corporate CDP Climate Change responses and sustainability report PDFs"
+    pillar = ("carbon_accounting",)
+    unit_key = "firm"
+    frequency = "year"
+    licence = "Corporate Public Disclosure (extracted factual figures)"
+    redistribution = "open"
+    tier = "scoped"
     outputs = ("cdp_pdf_c65_extracted.csv", "cdp_pdf_firm_year_summary.csv")
     workers = 4
 

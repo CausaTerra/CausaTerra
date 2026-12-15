@@ -17,26 +17,31 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from causaterra.packs.carbon_accounting.sources.free_gap import (
+    FRED_OAS_SERIES,
+    SBTiTargetsSource,
+    normalize_gdelt_controversy,
+    normalize_public_enforcement,
+    normalize_sbti_targets,
+    normalize_yfinance_earnings,
+    rating_from_icr,
+)
 from causaterra.plugins.base import BaseDataAdapter, default_raw_dir
 from causaterra.plugins.registry import register_adapter
 
 
-FRED_OAS_SERIES: dict[str, str] = {
-    "AAA": "BAMLC0A1CAAA",
-    "AA": "BAMLC0A2CAA",
-    "A": "BAMLC0A3CA",
-    "BBB": "BAMLC0A4CBBB",
-    "HY": "BAMLH0A0HYM2",
-}
-
-
 @register_adapter("sbti_targets")
 class SBTiTargetsAdapter(BaseDataAdapter):
-    """Ingests the free SBTi Public Target Database (with live link discovery) to cross-check Scope 3 coverage."""
+    """Backward-compatible local adapter wrapper for `warehouse` source `sbti_targets`."""
 
     name = "sbti_targets"
-    listing_url = "https://sciencebasedtargets.org/companies-taking-action"
-    default_url = "https://files.sciencebasedtargets.org/production/files/companies-taking-action.csv"
+    provider = SBTiTargetsSource.provider
+    pillar = SBTiTargetsSource.pillar
+    licence = SBTiTargetsSource.licence
+    attribution = SBTiTargetsSource.attribution
+    redistribution = SBTiTargetsSource.redistribution
+    listing_url = SBTiTargetsSource.listing_url
+    default_url = SBTiTargetsSource.default_url
 
     def __init__(self, path: str | Path | None = None, *, fetch_remote: bool = False) -> None:
         self.path = Path(path) if path is not None else None
@@ -77,33 +82,20 @@ class SBTiTargetsAdapter(BaseDataAdapter):
         return None
 
     def normalize(self, df: pd.DataFrame) -> pd.DataFrame:
-        out = df.copy()
-        col_map = {c.lower().strip(): c for c in out.columns}
-        scope_col = next((col_map[k] for k in ("scope", "target_scope", "near_term_scope", "targets") if k in col_map), None)
-        if scope_col:
-            out["sbti_scope3_target"] = out[scope_col].astype(str).str.lower().str.contains("scope 3|3|all", regex=True).astype(int)
-        else:
-            out["sbti_scope3_target"] = 0
-
-        class_col = next((col_map[k] for k in ("target_classification", "net_zero_status", "near_term_target_status") if k in col_map), None)
-        if class_col:
-            out["sbti_net_zero"] = out[class_col].astype(str).str.lower().str.contains("net-zero|net zero", regex=True).astype(int)
-
-        date_col = next((col_map[k] for k in ("date_published", "year", "target_year") if k in col_map), None)
-        if date_col and "year" not in out.columns:
-            parsed = pd.to_datetime(out[date_col], errors="coerce")
-            out["year"] = parsed.dt.year.fillna(pd.to_numeric(out[date_col], errors="coerce")).astype("Int64")
-        return out
+        return normalize_sbti_targets(df)
 
 
 @register_adapter("public_enforcement")
 class PublicEnforcementAdapter(BaseDataAdapter):
     """
-    Ingests public regulatory enforcement logs (local CSVs, US EPA ECHO REST API,
-    and UK Environment Agency Public Register API) mapped by (ticker, year) to expand `Shock_t1`.
+    Backward-compatible adapter wrapper for `warehouse` source `public_enforcement`.
     """
 
     name = "public_enforcement"
+    provider = "US EPA ECHO & UK Environment Agency Public Enforcement Registers"
+    pillar = ("carbon_accounting", "climate")
+    licence = "US Public Domain / UK Open Government Licence v3.0"
+    redistribution = "open"
     epa_echo_url = "https://echodata.epa.gov/echo/cwa_rest_services.get_facilities"
     uk_ea_url = "https://environment.data.gov.uk/public-register/api/search"
 
@@ -161,32 +153,20 @@ class PublicEnforcementAdapter(BaseDataAdapter):
         return None
 
     def normalize(self, df: pd.DataFrame) -> pd.DataFrame:
-        out = df.copy()
-        if "year" not in out.columns:
-            for cand in ("Year", "enforcement_year", "fiscal_year"):
-                if cand in out.columns:
-                    out["year"] = pd.to_numeric(out[cand], errors="coerce").astype("Int64")
-                    break
-
-        pen_col = next((c for c in ("penalty_usd", "Penalty_Amount", "CurrVioFlag", "FecCaseCount") if c in out.columns), None)
-        cnt_col = next((c for c in ("enforcement_count", "FecCaseCount", "FormalEnfCount") if c in out.columns), None)
-
-        has_pen = (pd.to_numeric(out[pen_col], errors="coerce").fillna(0) > 0) if pen_col else pd.Series(False, index=out.index)
-        has_cnt = (pd.to_numeric(out[cnt_col], errors="coerce").fillna(0) > 0) if cnt_col else pd.Series(False, index=out.index)
-        out["Shock_t1"] = (has_pen | has_cnt).astype(int)
-        return out
+        return normalize_public_enforcement(df)
 
 
 @register_adapter("gdelt_controversy")
 class GDELTControversyAdapter(BaseDataAdapter):
     """
-    GDELT media controversy adapter (`Shock_gdelt_t1`) supporting:
-    1. Free GDELT DOC 2.0 HTTP API (`https://api.gdeltproject.org/api/v2/doc/doc`, no API key/GCP needed)
-    2. Optional BigQuery GKG queries when a GCP project ID is configured.
-    Uses strict exact-name disambiguation.
+    Backward-compatible adapter wrapper for `warehouse` source `gdelt_controversy`.
     """
 
     name = "gdelt_controversy"
+    provider = "GDELT Project DOC 2.0 / Global Knowledge Graph"
+    pillar = ("carbon_accounting", "climate")
+    licence = "GDELT Project Open Data Terms"
+    redistribution = "open"
     doc_api_url = "https://api.gdeltproject.org/api/v2/doc/doc"
 
     def __init__(
@@ -287,22 +267,20 @@ class GDELTControversyAdapter(BaseDataAdapter):
         return None
 
     def normalize(self, df: pd.DataFrame) -> pd.DataFrame:
-        out = df.copy()
-        if "year" in out.columns:
-            out["year"] = pd.to_numeric(out["year"], errors="coerce").astype("Int64")
-        mentions = pd.to_numeric(out.get("gdelt_env_mentions", 0), errors="coerce").fillna(0)
-        out["Shock_gdelt_t1"] = (mentions >= self.salience_threshold).astype(int)
-        return out
+        return normalize_gdelt_controversy(df, salience_threshold=self.salience_threshold)
 
 
 @register_adapter("yfinance_earnings_history")
 class YFinanceEarningsHistoryAdapter(BaseDataAdapter):
     """
-    Uses historical `yfinance.Ticker.earnings_history` (quarterly actual vs. consensus EPS)
-    to compute `Disp_eps_surprise_t1` without point-in-time snapshot look-ahead bias.
+    Backward-compatible adapter wrapper for `warehouse` source `yfinance_earnings_history`.
     """
 
     name = "yfinance_earnings_history"
+    provider = "Yahoo Finance quarterly actual vs. consensus EPS history (via yfinance)"
+    pillar = ("carbon_accounting", "climate")
+    licence = "Yahoo Finance Terms of Service"
+    redistribution = "fetch_only"
 
     def __init__(self, tickers: list[str] | None = None) -> None:
         self.tickers = list(tickers or [])
@@ -335,52 +313,27 @@ class YFinanceEarningsHistoryAdapter(BaseDataAdapter):
         return pd.concat(frames, ignore_index=True)
 
     def normalize(self, df: pd.DataFrame) -> pd.DataFrame:
-        out = df.copy()
-        if out.empty:
-            return out
-        date_col = next((c for c in ("quarter", "index", "date", "period_end") if c in out.columns), None)
-        if date_col and "year" not in out.columns:
-            out["year"] = pd.to_datetime(out[date_col], errors="coerce").dt.year
-
-        eps_act = pd.to_numeric(out["epsActual"], errors="coerce")
-        eps_est = pd.to_numeric(out["epsEstimate"], errors="coerce")
-        denom = np.maximum(eps_est.abs(), 0.01)
-        out["eps_surprise"] = (eps_act - eps_est) / denom
-
-        agg = (
-            out.dropna(subset=["ticker", "year", "eps_surprise"])
-            .groupby(["ticker", "year"], as_index=False)["eps_surprise"]
-            .agg(lambda s: float(s.std(ddof=1)) if len(s) > 1 else float(s.abs().mean()))
-            .rename(columns={"eps_surprise": "Disp_eps_surprise_t1"})
-        )
-        return agg
+        return normalize_yfinance_earnings(df)
 
 
 @register_adapter("fred_synthetic_oas")
 class FREDSyntheticOASAdapter(BaseDataAdapter):
     """
-    Fetches free FRED ICE BofA OAS indices (`BAMLC0A1CAAA`–`BAMLH0A0HYM2`) and maps
-    interest-coverage ratios to synthetic rating spreads (`Spread_synth_oas_t1` in bps).
+    Backward-compatible adapter wrapper for `warehouse` source `fred_synthetic_oas`.
     """
 
     name = "fred_synthetic_oas"
+    provider = "FRED ICE BofA Corporate Option-Adjusted Spread Indices (BAMLC0A1CAAA–BAMLH0A0HYM2)"
+    pillar = ("carbon_accounting", "climate")
+    licence = "FRED / ICE Data Indices Terms of Use"
+    redistribution = "fetch_only"
 
     def __init__(self, *, fetch_remote: bool = False) -> None:
         self.fetch_remote = fetch_remote
 
     @staticmethod
     def _rating_from_icr(icr: float) -> str:
-        if pd.isna(icr):
-            return "BBB"
-        if icr >= 12.5:
-            return "AAA"
-        if icr >= 8.5:
-            return "AA"
-        if icr >= 5.5:
-            return "A"
-        if icr >= 3.0:
-            return "BBB"
-        return "HY"
+        return rating_from_icr(icr)
 
     def fetch(self, **kwargs: Any) -> pd.DataFrame | None:
         oas_df = kwargs.get("oas_df")
