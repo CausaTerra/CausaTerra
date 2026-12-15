@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import urllib.error
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -316,3 +317,168 @@ def test_spine_sources_use_existing_firm_spine_when_no_universe(tmp_path, monkey
     assert get_source("openfigi").target_universe(home) is not None
     get_source("openfigi").fetch(home)
     assert len(posts) == 1
+
+
+# --------------------------------------------------------------------------- Wikidata source
+from causaterra.warehouse.wikidata import (  # noqa: E402
+    WikidataFinancials,
+    build_query,
+    clean_isin,
+    parse_bindings,
+)
+
+
+def binding(id_, year, val, qid="Q4917", cur="USD"):
+    b = {
+        "id": {"value": id_},
+        "year": {"value": str(year)},
+        "val": {"value": str(val)},
+        "unit": {"value": f"http://www.wikidata.org/entity/{qid}"},
+    }
+    if cur:
+        b["cur"] = {"value": cur}
+    return b
+
+
+def fake_sparql(queries, answers):
+    """`answers[(id_property, metric_property)]` -> list of bindings; records every query."""
+    import re
+    import urllib.parse
+
+    def get_json(url, *, timeout=30, headers=None):
+        assert (headers or {}).get("Accept") == "application/sparql-results+json"
+        q = urllib.parse.unquote(url.split("query=", 1)[1])
+        queries.append(q)
+        idp = re.search(r"wdt:(P\d+)", q).group(1)
+        met = re.search(r"\?item p:(P\d+)", q).group(1)
+        ids = set(re.findall(r'"([A-Z0-9]+)"', q))
+        rows = [b for b in answers.get((idp, met), []) if b["id"]["value"] in ids]
+        return {"results": {"bindings": rows}}
+
+    return get_json
+
+
+WD_UNIVERSE = pd.DataFrame(
+    {
+        "firm_id": ["F_APPLE", "F_VOD", "F_NONE"],
+        "lei": [APPLE, "213800TB53ELEUKM7Q61", None],
+        "isin": ["US0378331005", None, "not-an-isin"],
+    }
+)
+
+
+@pytest.fixture
+def wd_fast(monkeypatch):
+    monkeypatch.setattr(WikidataFinancials, "min_interval", 0.0)
+    monkeypatch.setattr(WikidataFinancials, "retry_cap", 0.0)
+
+
+def test_wikidata_helpers():
+    assert clean_isin(" us0378331005 ") == "US0378331005" and clean_isin("bad") is None
+    q = build_query("P1278", "P2403", [APPLE], 2018, 2022)
+    assert "wdt:P1278" in q and "psv:P2403" in q and "wikibase:quantityUnit" in q and "2018" in q
+    with pytest.raises(ValueError):
+        build_query("P1278", "P2403", ['X" } DROP'], 2018, 2022)
+    rows = parse_bindings({"results": {"bindings": [binding(APPLE, 2020, 1.5e9), {"id": {"value": "x"}}]}})
+    assert rows == [{"id": APPLE, "year": 2020, "value": 1.5e9, "unit_qid": "Q4917", "currency": "USD"}]
+
+
+def test_wikidata_registered_scoped_open():
+    s = get_source("wikidata_financials")
+    assert s.tier == "scoped" and s.meta.redistribution == "open" and s.licence == "CC0-1.0"
+
+
+def test_wikidata_keeps_currency_collapses_duplicates_and_blanks_conflicts(tmp_path, monkeypatch, wd_fast):
+    ta = ("P1278", "P2403")  # total assets via LEI
+    answers = {
+        ta: [binding(APPLE, 2020, 100.0), binding(APPLE, 2021, 110.0), binding("213800TB53ELEUKM7Q61", 2021, 50.0, "Q4916", "EUR")],
+        ("P946", "P2403"): [binding("US0378331005", 2020, 100.0)],  # same fact via ISIN: counted once
+        ("P1278", "P2139"): [binding(APPLE, 2021, 90.0), binding(APPLE, 2021, 95.0)],  # conflict
+        ("P1278", "P2295"): [binding(APPLE, 2021, 7.0, "Q4917", None)],  # unit with no ISO code
+    }
+    queries: list[str] = []
+    monkeypatch.setattr(wh_http, "get_json", fake_sparql(queries, answers))
+    home = DataHome(tmp_path)
+    assert ingest(home, ["wikidata_financials"], universe=WD_UNIVERSE) == {"wikidata_financials": "ok"}
+
+    t = pd.read_parquet(home.processed / "wikidata_financials.parquet")
+    a = t[(t.firm_id == "F_APPLE") & (t.metric == "total_assets")].set_index("year")
+    assert a.loc[2020, "value"] == 100.0 and a.loc[2020, "n_values"] == 1 and a.loc[2020, "id_types"] == "isin,lei"
+    assert a.loc[2021, "currency"] == "USD" and a.loc[2021, "unit_qid"] == "Q4917"
+    vod = t[t.firm_id == "F_VOD"].iloc[0]
+    assert vod["currency"] == "EUR" and vod["value"] == 50.0
+    conflict = t[(t.metric == "total_revenue")].iloc[0]
+    assert conflict["n_values"] == 2 and np.isnan(conflict["value"])
+    nocur = t[t.metric == "net_income"].iloc[0]
+    assert pd.isna(nocur["currency"]) and nocur["value"] == 7.0
+    assert "F_NONE" not in set(t.firm_id)
+    # 2 valid LEIs + 1 valid ISIN, one batch each id type per metric = 3 metrics * 2 id types.
+    assert len(queries) == 6
+
+
+def test_wikidata_cache_resume_and_refresh(tmp_path, monkeypatch, wd_fast):
+    queries: list[str] = []
+    monkeypatch.setattr(wh_http, "get_json", fake_sparql(queries, {}))
+    home = DataHome(tmp_path)
+    ingest(home, ["wikidata_financials"], universe=WD_UNIVERSE)
+    n = len(queries)
+    ingest(home, ["wikidata_financials"], universe=WD_UNIVERSE)
+    assert len(queries) == n
+    ingest(home, ["wikidata_financials"], universe=WD_UNIVERSE, refresh=True)
+    assert len(queries) == 2 * n
+    assert len(pd.read_parquet(home.processed / "wikidata_financials.parquet")) == 0  # empty but well-formed
+
+
+def test_wikidata_http_error_is_reported_not_swallowed_and_resumes(tmp_path, monkeypatch, wd_fast):
+    queries: list[str] = []
+    good = fake_sparql(queries, {})
+    state = {"fail": True}
+
+    def flaky(url, *, timeout=30, headers=None):
+        if state["fail"] and len(queries) >= 2:
+            raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+        return good(url, timeout=timeout, headers=headers)
+
+    monkeypatch.setattr(wh_http, "get_json", flaky)
+    home = DataHome(tmp_path)
+    status = ingest(home, ["wikidata_financials"], universe=WD_UNIVERSE)["wikidata_financials"]
+    assert status.startswith("unavailable") and "429" in status  # SP10 silently returned "no data" here
+    state["fail"] = False
+    assert ingest(home, ["wikidata_financials"], universe=WD_UNIVERSE) == {"wikidata_financials": "ok"}
+
+
+def test_wikidata_needs_identifiers(tmp_path, monkeypatch, wd_fast):
+    monkeypatch.setattr(wh_http, "get_json", fake_sparql([], {}))
+    uni = pd.DataFrame({"firm_id": ["A"], "name": ["No ids Ltd"]})
+    status = ingest(DataHome(tmp_path), ["wikidata_financials"], universe=uni)["wikidata_financials"]
+    assert status.startswith("unavailable") and "lei or isin" in status
+
+
+def test_wikidata_retries_429_then_succeeds(tmp_path, monkeypatch, wd_fast):
+    good = fake_sparql([], {})
+    seen = {"n": 0}
+
+    def once_limited(url, *, timeout=30, headers=None):
+        seen["n"] += 1
+        if seen["n"] == 1:
+            raise urllib.error.HTTPError(url, 429, "Too Many Requests", {"Retry-After": "1"}, None)
+        return good(url, timeout=timeout, headers=headers)
+
+    monkeypatch.setattr(wh_http, "get_json", once_limited)
+    monkeypatch.setattr(WikidataFinancials, "retry_cap", 5.0)
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    assert ingest(DataHome(tmp_path), ["wikidata_financials"], universe=WD_UNIVERSE) == {"wikidata_financials": "ok"}
+    assert seen["n"] == 7  # 6 queries + 1 retried
+
+
+def test_wikidata_long_penalty_gives_up_at_once_and_says_how_long(tmp_path, monkeypatch, wd_fast):
+    seen = {"n": 0}
+
+    def penalised(url, *, timeout=30, headers=None):
+        seen["n"] += 1
+        raise urllib.error.HTTPError(url, 429, "Too Many Requests", {"Retry-After": "1000"}, None)
+
+    monkeypatch.setattr(wh_http, "get_json", penalised)
+    monkeypatch.setattr(WikidataFinancials, "retry_cap", 60.0)
+    status = ingest(DataHome(tmp_path), ["wikidata_financials"], universe=WD_UNIVERSE)["wikidata_financials"]
+    assert seen["n"] == 1 and "1000s" in status
