@@ -1,0 +1,23 @@
+{
+  "title": "CausaTerra: Open data home and research pipeline for carbon accounting, climate, GreenOps, and LCSA",
+  "description": "An open-source data warehouse and causal/life-cycle research framework for carbon accounting, climate, GreenOps, and life cycle sustainability assessment (LCSA), built for reproducible sustainability research using free and open-access data.",
+  "upload_type": "software",
+  "license": "MIT",
+  "creators": [
+    {
+      "name": "Pardiñas, John Goyena",
+      "orcid": "0009-0004-1092-671X"
+    }
+  ],
+  "keywords": [
+    "carbon-accounting",
+    "climate-risk",
+    "greenops",
+    "life-cycle-sustainability-assessment",
+    "difference-in-differences",
+    "causal-inference",
+    "econometrics",
+    "open-data",
+    "reproducibility"
+  ]
+}

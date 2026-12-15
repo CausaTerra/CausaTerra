@@ -8,8 +8,8 @@ authors:
     orcid: "https://orcid.org/0009-0004-1092-671X"
 version: 0.1.0.dev0
 license: MIT
-# placeholder: add once the GitHub repository exists and the Zenodo–GitHub link is enabled
-# repository-code: "https://github.com/<your-username>/causaterra"
+repository-code: "https://github.com/jgp-founder/CausaTerra"
+url: "https://github.com/jgp-founder/CausaTerra"
 keywords:
   - carbon-accounting
   - climate-risk

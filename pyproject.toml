@@ -10,6 +10,11 @@ readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "John Goyena Pardiñas", email = "pardinasjohnjohn@gmail.com" }]
 requires-python = ">=3.11"
+
+[project.urls]
+Homepage = "https://github.com/jgp-founder/CausaTerra"
+Repository = "https://github.com/jgp-founder/CausaTerra"
+Issues = "https://github.com/jgp-founder/CausaTerra/issues"
 dependencies = [
     "numpy>=1.26",
     "pandas>=2.2",

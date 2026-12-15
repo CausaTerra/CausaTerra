@@ -1,34 +1,62 @@
 # CausaTerra
 
-A reusable Python framework for causal and life-cycle sustainability research in four fields: **carbon accounting, climate, GreenOps, and life cycle sustainability assessment (LCSA)**.
+An open data home and research pipeline for four fields: **carbon accounting, climate, GreenOps, and life cycle sustainability assessment (LCSA)**.
 
-CausaTerra holds methods only: estimators, metric definitions, table builders and provenance. It contains no study data. Each study keeps its own config, data and outputs in its own folder and pins a CausaTerra version.
+CausaTerra fetches free and open-access data, links it by standard identifiers, assembles analysis panels, derives the field's variables, and runs the estimators, recording the provenance of every number. It is built for researchers without institutional or paid data access (WRDS, Bloomberg, Refinitiv, CDP, I/B/E/S): one pipeline replaces the collection scripts each study would otherwise write by hand.
+
+```text
+free and open sources ──► data home ──► panel assembly ──► study extract ──► estimators ──► tables + provenance
+ (registries, filings,     raw/ +         (per field)        (the study's      (DiD, event     run_manifest.json,
+  emissions, factors)      processed/                         own folder)       study, IV...)   replication report
+```
+
+The repository holds code only. Fetched data lives in the data home (git-ignored), and each study keeps its own config, extracted panel and outputs in its own folder.
+
+## Scope and limits
+
+- **Universe.** The data home is designed as linked entity tables (firms, facilities, grid regions, sectors and products, cloud regions) keyed by open identifiers (LEI, ISIN/FIGI, ISO 3166 country codes, NACE/ISIC sector codes), so one fetch serves all four fields. A study selects its own firms and adds its own labels at extract time.
+- **Free data has gaps.** Free sources do not replace every paid dataset. Examples: supplier-level CDP detail, thin emerging-market financials, issue-level bond spreads, analyst revisions. Coverage is reported rather than hidden.
+- **Licences.** Some open data (government data, GLEIF, Wikidata, EXIOBASE, Ember) may be redistributed with attribution; other free services set terms of use that may not allow it. CausaTerra therefore shares code, not data: each user fetches into their own data home, and the catalog's SHA-256 hashes show whether two users hold the same inputs.
+- **Free data changes.** Providers revise and remove records. For replication, archive the study's extracted panel with its provenance file.
 
 ## Status
 
 Pre-release (`0.1.0.dev0`). The import package is `causaterra`.
 
+- **Data home and sources** (`causaterra.warehouse`): a source registry that fetches into `raw/` and builds `processed/` tables offline, a catalog with SHA-256 for every file, `causaterra-ingest` and `causaterra-extract`.
 - **Analyses** (`causaterra.analyses`): reusable table builders (`descriptives`, `coverage`, `did`, `psm`, `eb_balance`, `event_study`, `moderation`, `placebo_loo`, `heckman`, `leadlag`, `iv`). A study lists them by name; you can register your own.
 - **Domain packs** (`causaterra.packs`): metrics with inputs, units, pillar and sign direction, plus named table sets (presets). `carbon_accounting` is available; `climate`, `greenops` and `lcsa` are planned.
 - **Provenance**: every run writes `run_manifest.json` (SHA-256 of inputs, config and outputs, seed, sample attrition, the tables produced) and `replication_report.md`.
 - **Golden-file test** (`tests/test_golden.py`): two synthetic cases lock all 13 `carbon_accounting` tables to 1e-9, so a refactor that changes any number fails.
-- **Next:** entity keys and data licences in the manifest; Callaway–Sant'Anna, imputation and joint multi-outcome estimators; the `climate`, `greenops` and `lcsa` packs.
+- **Next:** the remaining free sources (company registries, filings, financials, market data, grid and facility emissions) and a universe built from open identifier registries well beyond the current jurisdictions; entity keys and data licences in the manifest; Callaway–Sant'Anna, imputation and joint multi-outcome estimators; the `climate`, `greenops` and `lcsa` packs.
 
 ## Using CausaTerra from a study
 
-A study folder looks like this; CausaTerra is installed into the study's environment and never reads or writes outside it:
+A study folder holds only what is specific to the study; the data comes from the data home:
 
 ```text
 my_study/
-├── study.yaml        # panel keys and the tables to produce
+├── study.yaml        # extract settings, panel keys and the tables to produce
 ├── data/
-│   ├── raw/          # files read by local data adapters (default location)
-│   └── panel.csv     # the study's assembled panel
+│   ├── universe.csv      # the study's firms and its own labels (e.g. treatment cohorts)
+│   ├── regime_rules.csv  # the study's treatment schedule
+│   ├── panel.csv         # written by causaterra-extract
+│   └── panel.csv.provenance.json
 └── outputs/          # tables, figures, run_manifest.json, replication_report.md
+```
+
+```yaml
+extract:
+  recipe: carbon_accounting
+  universe: data/universe.csv
+  regime_rules: data/regime_rules.csv
+  ex_ante_base_years: [2018, 2019]
+  out: data/panel.csv
 ```
 
 ```powershell
 uv pip install -e D:\path\to\CausaTerra
+causaterra-extract --config study.yaml
 causaterra-run --config study.yaml
 causaterra-verify --manifest outputs\run_manifest.json
 ```
