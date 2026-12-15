@@ -6,7 +6,7 @@ carbon accounting, climate, GreenOps and LCSA.
 
 from __future__ import annotations
 
-from causaterra import adapters, analyses, cli, core, econometrics, packs, plugins, reporting
+from causaterra import adapters, analyses, cli, core, econometrics, packs, plugins, reporting, warehouse
 from causaterra.core import RunManifest, Study, StudyResult, StudySpec
 from causaterra.econometrics import (
     build_stacked_panel,

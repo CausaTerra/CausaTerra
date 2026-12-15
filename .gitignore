@@ -10,3 +10,7 @@ examples/outputs/
 
 # Local planning notes (reference private study folders; never published)
 notes/
+
+# Data home: fetched data stays local (see data/README.md)
+/data/*
+!/data/README.md

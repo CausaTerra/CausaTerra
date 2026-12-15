@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -44,11 +45,25 @@ class RegimeRule:
             regime=int(row["regime"]),
             start=int(row["start"]),
             end=None if _blank(row.get("end")) else int(row["end"]),
-            cohort_contains=None if _blank(row.get("cohort_contains")) else str(row["cohort_contains"]),
+            cohort_contains=None if _blank(row.get("cohort_contains")) else _label(row["cohort_contains"]),
         )
 
 
-def _as_rules(rules: pd.DataFrame | Iterable[RegimeRule | Mapping]) -> list[RegimeRule]:
+def _label(v) -> str:
+    # A numeric label read from a table (2024.0) means the text "2024".
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v)
+
+
+def read_regime_rules(path: str | Path) -> pd.DataFrame:
+    """Read a rule table from CSV, keeping cohort labels as text."""
+    return pd.read_csv(path, dtype={"jurisdiction": str, "cohort_contains": str})
+
+
+def _as_rules(rules: str | Path | pd.DataFrame | Iterable[RegimeRule | Mapping]) -> list[RegimeRule]:
+    if isinstance(rules, (str, Path)):
+        rules = read_regime_rules(rules)
     if isinstance(rules, pd.DataFrame):
         rules = rules.to_dict("records")
     return [r if isinstance(r, RegimeRule) else RegimeRule.from_mapping(r) for r in rules]
@@ -56,7 +71,7 @@ def _as_rules(rules: pd.DataFrame | Iterable[RegimeRule | Mapping]) -> list[Regi
 
 def code_regime(
     panel: pd.DataFrame,
-    rules: pd.DataFrame | Iterable[RegimeRule | Mapping],
+    rules: str | Path | pd.DataFrame | Iterable[RegimeRule | Mapping],
     *,
     jurisdiction_col: str = "jurisdiction",
     time_col: str = "year",
@@ -83,4 +98,4 @@ def code_regime(
     return pd.Series(out, index=panel.index, name="Regime")
 
 
-__all__ = ["RegimeRule", "code_regime"]
+__all__ = ["RegimeRule", "code_regime", "read_regime_rules"]

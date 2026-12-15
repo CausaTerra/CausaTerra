@@ -4,6 +4,8 @@ Command-line entry points.
 
     causaterra-run --config study.yaml [--panel panel.csv] [--out-dir outputs] [--reps 999]
     causaterra-verify --manifest outputs/run_manifest.json
+    causaterra-ingest [--home DIR] [--sources a,b] [--refresh] [--offline] [--list]
+    causaterra-extract --config study.yaml [--home DIR]
 """
 
 from __future__ import annotations
@@ -81,3 +83,46 @@ def verify_manifest_cli(argv: list[str] | None = None) -> int:
 
     print("[Verify] FAILED.")
     return 1
+
+
+def ingest_cli(argv: list[str] | None = None) -> int:
+    """CLI entry point for `causaterra-ingest`: fetch and build sources in the data home."""
+    from causaterra.warehouse import DataHome, ingest, list_sources
+
+    parser = argparse.ArgumentParser(description="Fetch free and open sources into the CausaTerra data home.")
+    parser.add_argument("--home", type=Path, default=None, help="Data home (default: $CAUSATERRA_HOME, else the repository data/ folder).")
+    parser.add_argument("--sources", type=str, default=None, help="Comma-separated source names (default: all).")
+    parser.add_argument("--refresh", action="store_true", help="Download again even when raw files exist.")
+    parser.add_argument("--offline", action="store_true", help="Rebuild processed tables from raw files only.")
+    parser.add_argument("--list", action="store_true", help="List the registered sources and exit.")
+    args = parser.parse_args(argv)
+    if args.list:
+        for name in list_sources():
+            print(name)
+        return 0
+    home = DataHome(args.home)
+    names = [n.strip() for n in args.sources.split(",") if n.strip()] if args.sources else None
+    try:
+        status = ingest(home, names, refresh=args.refresh, fetch=not args.offline)
+    except KeyError as exc:
+        parser.error(str(exc.args[0]) if exc.args else str(exc))
+    for name, st in status.items():
+        print(f"[Ingest] {name}: {st}")
+    print(f"[Ingest] Data home: {home.root}")
+    return 0 if all(st == "ok" for st in status.values()) else 1
+
+
+def extract_cli(argv: list[str] | None = None) -> int:
+    """CLI entry point for `causaterra-extract`: build a study's panel from the data home into its folder."""
+    from causaterra.warehouse import DataHome, extract_panel
+
+    parser = argparse.ArgumentParser(description="Extract a study's panel from the CausaTerra data home.")
+    parser.add_argument("--config", type=Path, required=True, help="Study YAML config with an `extract:` section.")
+    parser.add_argument("--home", type=Path, default=None, help="Data home (default: $CAUSATERRA_HOME, else the repository data/ folder).")
+    args = parser.parse_args(argv)
+    spec = StudySpec.from_yaml(args.config)
+    if not spec.extract:
+        parser.error(f"{args.config} has no `extract:` section")
+    out = extract_panel(spec.extract, study_dir=args.config.resolve().parent, home=DataHome(args.home))
+    print(f"[Extract] Panel written to {out}")
+    return 0

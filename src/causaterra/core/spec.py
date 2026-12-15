@@ -56,6 +56,8 @@ class StudySpec:
     preset: str | None = None
     preset_options: dict[str, Any] = field(default_factory=dict)
     analyses: list[dict[str, Any]] = field(default_factory=list)
+    # How `causaterra-extract` builds this study's panel from the data home (see causaterra.warehouse.extract).
+    extract: dict[str, Any] = field(default_factory=dict)
 
     # Bootstrap & export
     reps: int = 999
@@ -169,6 +171,7 @@ class StudySpec:
             "preset": data.get("preset"),
             "preset_options": dict(data.get("preset_options") or {}),
             "analyses": list(data.get("analyses") or []),
+            "extract": dict(data.get("extract") or {}),
             "reps": int(data.get("reps", sd.get("bootstrap_reps", 999))),
             "seed": int(data.get("seed", sd.get("seed", 42))),
             "export_formats": list(data.get("export_formats", ["csv", "md", "tex"])),
