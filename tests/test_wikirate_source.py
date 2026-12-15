@@ -109,7 +109,12 @@ def test_license_confidence_rules():
 
     assert lc("Global Reporting Initiative", "Annual Report 2019") == "sourced"
     assert lc("Commons", None) == "unverified" and lc("GreenDex", "") == "unverified"
-    assert lc("Net Zero Tracker", "Net Zero Tracker Dataset 12/2024 snapshot") == "upstream_restricted"
+    nzt = "Net Zero Tracker"
+    assert lc(nzt, "Net Zero Tracker Dataset 12/2024 snapshot") == "upstream_restricted"  # December 2024: may be CC BY-NC
+    assert lc(nzt, "Net Zero Tracker Dataset 01/2024 snapshot") == "sourced" and lc(nzt, "Net Zero Tracker Dataset 12/2022 snapshot") == "sourced"
+    assert lc(nzt, "Net Zero Tracker Dataset 01/2024 snapshot; Net Zero Tracker Dataset 12/2024 snapshot") == "upstream_restricted"
+    assert lc(nzt, "Prudential Net Zero Goals Related Document 2021") == "upstream_restricted"  # not a dated snapshot
+    assert lc(nzt, None) == "upstream_restricted"
     assert lc("  CDP ", "CDP 2020") == "upstream_restricted"
     assert lc("Commons", "x", {"commons": "upstream_restricted"}) == "upstream_restricted"  # file rule extends the defaults
     assert lc("Net Zero Tracker", "x", {"net zero tracker": "sourced"}) == "sourced"  # and can reclassify them

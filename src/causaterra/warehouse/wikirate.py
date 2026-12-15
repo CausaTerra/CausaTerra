@@ -16,8 +16,8 @@ To add or change metrics, put a `wikirate_metrics.csv` (columns `metric_id`, opt
 
 The CC BY label on a row is WikiRate's, not the original publisher's, so every row also carries `license_confidence`:
 `sourced` (the answer names a source document), `unverified` (no source named, origin untraceable) or
-`upstream_restricted` (the designer republishes data under narrower terms, e.g. Net Zero Tracker, CC BY-NC upstream;
-CDP, non-commercial). Rows are never dropped: filter on the column before publishing. Designers can be added or
+`upstream_restricted` (the designer republishes data under narrower terms: CDP, non-commercial; Net Zero Tracker from
+its December 2024 snapshot on, CC BY-NC, while its earlier dated snapshots are CC BY and count as `sourced`). Rows are never dropped: filter on the column before publishing. Designers can be added or
 reclassified in `reference/wikirate_designers.csv` (columns `designer`, `confidence`).
 
 The API (https://data.wikirate.org/rest/v1, read-only) needs two credentials: the publishable key
@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import re
 import urllib.error
 import urllib.parse
 from datetime import date
@@ -78,7 +79,12 @@ DEFAULT_METRICS: dict[int, str] = {
 # (checked 2026-12-15): Net Zero Tracker data is CC BY-NC 4.0 upstream; CDP data is licensed to its users for
 # non-commercial use only. Add more in `reference/wikirate_designers.csv` (columns `designer`, `confidence`).
 DESIGNER_RULES: dict[str, str] = {"net zero tracker": "upstream_restricted", "cdp": "upstream_restricted"}
-CONFIDENCE_VALUES = ("sourced", "unverified", "upstream_restricted")
+# Net Zero Tracker: CC BY up to 2 Dec 2024, CC BY-NC from 3 Dec 2024 (zerotracker.net/data-terms-of-use, read 2026-12-16).
+# WikiRate names the snapshot as "Net Zero Tracker Dataset MM/YYYY snapshot". A "12/2024" snapshot may be the legacy
+# 2 Dec release, but the month alone cannot show it, so it stays restricted.
+_NZT_SNAPSHOT = re.compile(r"Net Zero Tracker Dataset (\d{2})/(\d{4}) snapshot", re.IGNORECASE)
+NZT_NC_FROM = (2024, 12)  # (year, month) of the first snapshot month that may be CC BY-NC
+CONFIDENCE_VALUES =("sourced", "unverified", "upstream_restricted")
 ANSWER_COLS ="id,company_id,company,metric_id,metric_name,metric_designer,value,value_numeric,unit,value_type,year,sources,license,updated_at"
 COMPANY_COLS = "id,name,headquarters,company_identifiers,website,updated_at"
 METRIC_COLS = "id,metric_name,metric_designer,question,metric_type,value_type,unit,range,assessment_type,updated_at"
@@ -118,10 +124,26 @@ def licence_confidence(designer: Any, source_names: str | None, rules: dict[str,
     `rules` (designer -> confidence, case-insensitive) overrides and extends DESIGNER_RULES.
     """
     key = " ".join(str(designer or "").split()).lower()
-    forced = {**DESIGNER_RULES, **(rules or {})}.get(key)
+    if (rules or {}).get(key):
+        return rules[key]
+    if key == "net zero tracker" and _legacy_nzt_only(source_names):
+        return "sourced"
+    forced = DESIGNER_RULES.get(key)
     if forced:
         return forced
     return "sourced" if source_names else "unverified"
+
+
+def _legacy_nzt_only(source_names: str | None) -> bool:
+    """True when every named source is a Net Zero Tracker dataset snapshot dated before December 2024 (released under CC BY)."""
+    names = [s.strip() for s in str(source_names or "").split(";") if s.strip()]
+    if not names:
+        return False
+    for n in names:
+        m = _NZT_SNAPSHOT.fullmatch(n)
+        if not m or (int(m.group(2)), int(m.group(1))) >= NZT_NC_FROM:
+            return False
+    return True
 
 
 def flatten_answer(a: dict[str, Any], role: str, fetched: str, rules: dict[str, str] | None = None) -> dict[str, Any]:
