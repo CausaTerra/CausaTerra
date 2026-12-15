@@ -27,7 +27,7 @@ ATOL = 1e-10
 # Iterative estimators (Heckman MLE) converge only to the optimiser's own
 # tolerance, so they cannot reproduce to 1e-9 across scipy/numpy builds.
 ITERATIVE_TABLES = {"heckman"}
-ITERATIVE_RTOL = 1e-6
+ITERATIVE_RTOL = 1e-5  # matches scipy BFGS default gtol=1e-5 in the probit stage
 # t = coef/se (and p_asym derived from it) for a numerically-zero coefficient (se floored at 1e-8) is pure
 # noise whose sign flips between BLAS builds; allow an absolute slack there.
 T_STAT_ATOL = 1e-3
