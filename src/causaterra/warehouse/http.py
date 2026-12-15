@@ -25,15 +25,18 @@ def get_json(url: str, *, timeout: float = 30, headers: dict[str, str] | None = 
         return json.loads(resp.read().decode("utf-8"))
 
 
+_CREDENTIAL_HEADERS = {"authorization", "x-api-token", "apikey", "ocp-apim-subscription-key"}
+
+
 class _DropAuthOnCrossHostRedirect(urllib.request.HTTPRedirectHandler):
     """Never forward credentials to a different host (e.g. a pre-signed storage URL after an API redirect)."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
         new = super().redirect_request(req, fp, code, msg, headers, newurl)
         if new is not None and urllib.parse.urlsplit(newurl).netloc != urllib.parse.urlsplit(req.full_url).netloc:
-            for name in [h for h in new.headers if h.lower() == "authorization"]:
+            for name in [h for h in new.headers if h.lower() in _CREDENTIAL_HEADERS]:
                 del new.headers[name]
-            for name in [h for h in new.unredirected_hdrs if h.lower() == "authorization"]:
+            for name in [h for h in new.unredirected_hdrs if h.lower() in _CREDENTIAL_HEADERS]:
                 del new.unredirected_hdrs[name]
         return new
 
@@ -44,6 +47,14 @@ def get_bytes(url: str, *, timeout: float = 60, headers: dict[str, str] | None =
     opener = urllib.request.build_opener(_DropAuthOnCrossHostRedirect)
     with opener.open(req, timeout=timeout) as resp:
         return resp.read()
+
+
+def get_with_headers(url: str, *, timeout: float = 60, headers: dict[str, str] | None = None) -> tuple[bytes, dict[str, str]]:
+    """Body and lower-cased response headers, e.g. for a `Content-Range` total."""
+    req = urllib.request.Request(url, headers={"User-Agent": user_agent(), **(headers or {})})
+    opener = urllib.request.build_opener(_DropAuthOnCrossHostRedirect)
+    with opener.open(req, timeout=timeout) as resp:
+        return resp.read(), {k.lower(): v for k, v in resp.headers.items()}
 
 
 def post_json(
@@ -74,4 +85,4 @@ def download(url: str, dest: Path, *, min_bytes: int = 1, refresh: bool = False,
     return dest
 
 
-__all__ = ["download", "get_bytes", "get_json", "post_json", "user_agent"]
+__all__ = ["download", "get_bytes", "get_json", "get_with_headers", "post_json", "user_agent"]
