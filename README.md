@@ -271,6 +271,8 @@ Free data also has gaps (supplier-level CDP detail, thin emerging-market financi
 ## Reproducibility
 
 - Every run writes `run_manifest.json`: SHA-256 of inputs, config and outputs, seed, sample attrition, consumed data licences, the Zenodo deposit verdict, and the tables produced. `causaterra-verify` re-checks it.
+- The manifest holds no local paths: a path inside the study folder is relative, one inside the data home starts with `$CAUSATERRA_HOME/`, and any other is `<external>/<file name>`. A copied study folder verifies from anywhere. `<panel>.provenance.json` from `causaterra-extract` still holds full paths.
+- `causaterra-verify` takes `--root` (study folder, when the output folder is far from it), `--home` (data home) and `--panel` (the panel file, accepted only if its hash matches). It never prints a computed hash and refuses network paths (on Windows, any path starting with `/` or `\`), dot files and output names that are not plain files. Adapter inputs are not recorded. For a manifest written by 0.1.0, recorded input paths are still followed as written, so it can report whether any non-dot file on your machine matches a hash its author chose.
 - `replication_report.md` summarises the run in readable form.
 - CI runs offline with mocked HTTP, so it shows the code works against recorded response shapes, not that a provider behaves that way today. Manual live checks are logged with dates in [docs/DEVELOPMENT_RECORD.md](docs/DEVELOPMENT_RECORD.md).
 
