@@ -81,6 +81,22 @@ def portable_value(value: str, study_dir: Path | None, data_home: Path) -> str:
     return value
 
 
+def portable_settings(value: Any, study_dir: Path | None, data_home: Path) -> Any:
+    """`portable_value` applied to every string value in a tree of settings. Keys are kept."""
+    if isinstance(value, str):
+        return portable_value(value, study_dir, data_home)
+    if isinstance(value, dict):
+        return {k: portable_settings(v, study_dir, data_home) for k, v in value.items()}
+    if isinstance(value, list):
+        return [portable_settings(v, study_dir, data_home) for v in value]
+    return value
+
+
+def local_folders(study_dir: Path | None, data_home: Path) -> list[tuple[Path, str]]:
+    """The folders that no saved file may name, each with the token that replaces it."""
+    return [(study_dir, "<study>"), (data_home, HOME_TOKEN), (Path.home(), "<home>")]
+
+
 def _folder_pattern(folder: Path) -> re.Pattern[str]:
     # Either separator, repeated (JSON-escaped text), and only at a path boundary.
     pieces = re.split(r"[\\/]+", str(folder).rstrip(_SEPARATORS))

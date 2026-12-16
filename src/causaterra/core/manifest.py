@@ -23,8 +23,9 @@ from causaterra.core.portable import (
     allowed_study_root,
     is_anchored,
     is_network_path,
+    local_folders,
     portable_path,
-    portable_value,
+    portable_settings,
     study_root_for,
     sweep,
 )
@@ -192,25 +193,15 @@ class RunManifest:
         data["config_path"] = saved(data["config_path"])
         data["input_files"] = [{**item, "path": saved(item.get("path"))} for item in data["input_files"]]
 
-        def setting(value: Any) -> Any:
-            if isinstance(value, str):
-                return portable_value(value, study_dir, home)
-            if isinstance(value, dict):
-                return {k: setting(v) for k, v in value.items()}
-            if isinstance(value, list):
-                return [setting(v) for v in value]
-            return value
-
         spec = dict(data["spec"])
         if spec.get("config_path"):
             spec["config_path"] = saved(spec["config_path"])
         for key in ("panel_path", "out_dir", "extract"):
             if key in spec:
-                spec[key] = setting(spec[key])
+                spec[key] = portable_settings(spec[key], study_dir, home)
         data["spec"] = spec
 
-        folders = [(study_dir, "<study>"), (home, HOME_TOKEN), (Path.home(), "<home>")]
-        return sweep(data, folders)
+        return sweep(data, local_folders(study_dir, home))
 
     @classmethod
     def load(cls, path: str | Path) -> RunManifest:

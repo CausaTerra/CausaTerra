@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from causaterra.core.licence import DataMeta, evaluate_deposit_verdict, split_public_deposit
+from causaterra.core.portable import local_folders, portable_path, portable_settings, sweep
 from causaterra.warehouse.home import DataHome, write_table_file
 from causaterra.warehouse.sources import source_for_output
 
@@ -42,6 +43,22 @@ EXTRACT_KEYS = {
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _study_inputs(paths: list[Any], study_dir: Path, home_root: Path) -> list[dict[str, Any]]:
+    """One record per input file. A list, because two external files may share a saved path."""
+    files = dict.fromkeys(Path(p).resolve() for p in paths if Path(p).is_file())
+    return [
+        {"path": portable_path(p, study_dir, home_root), "sha256": _sha256(p), "size_bytes": p.stat().st_size}
+        for p in files
+    ]
+
+
+def _write_saved_json(path: Path, data: dict[str, Any], study_dir: Path, home_root: Path) -> None:
+    """Write `data` as JSON with no local folder in any key or string."""
+    plain = json.loads(json.dumps(data, default=str))  # so that `Path` values are swept too
+    swept = sweep(plain, local_folders(study_dir, home_root))
+    path.write_text(json.dumps(swept, indent=2), encoding="utf-8")
 
 
 def carbon_accounting_recipe(cfg: dict[str, Any], home: DataHome, study_dir: Path):
@@ -198,12 +215,14 @@ def extract_panel(
         *([recipe.regime_rules] if isinstance(recipe.regime_rules, Path) else []),
         *consumed_study_overlays,
     ]
+    settings = json.loads(json.dumps(cfg, default=str))
     provenance: dict[str, Any] = {
+        "schema_version": "1.1",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "recipe": recipe_name,
-        "data_home": str(home.root),
+        "data_home": portable_path(home.root, study_dir, home.root),
         "panel": {"file": out.name, "sha256": _sha256(out), "rows": int(len(panel)), "columns": int(panel.shape[1])},
-        "study_inputs": {str(p): _sha256(p) for p in study_input_paths if Path(p).is_file()},
+        "study_inputs": _study_inputs(study_input_paths, study_dir, home.root),
         "processed_files": {p.name: _sha256(p) for p in consumed_proc},
         "data_sources": [m.to_dict() for m in metas],
         "column_origins": col_origins,
@@ -213,7 +232,7 @@ def extract_panel(
             for name, entry in catalog.items()
             if name in consumed_cat_names
         },
-        "config": cfg,
+        "config": portable_settings(settings, study_dir, home.root),
     }
 
     want_public = bool(cfg.get("public_deposit", False)) if public_deposit is None else bool(public_deposit)
@@ -228,16 +247,14 @@ def extract_panel(
         write_table_file(public_df, pub_path)
         dep_manifest_path = out.with_suffix(out.suffix + ".public_deposit.json")
         dep_manifest["public_panel_file"] = pub_path.name
-        dep_manifest_path.write_text(json.dumps(dep_manifest, indent=2, default=str), encoding="utf-8")
+        _write_saved_json(dep_manifest_path, dep_manifest, study_dir, home.root)
         provenance["public_deposit"] = {
             "public_panel": pub_path.name,
             "manifest": dep_manifest_path.name,
             "redacted_columns": dep_manifest["redacted_columns"],
         }
 
-    out.with_suffix(out.suffix + ".provenance.json").write_text(
-        json.dumps(provenance, indent=2, default=str), encoding="utf-8"
-    )
+    _write_saved_json(out.with_suffix(out.suffix + ".provenance.json"), provenance, study_dir, home.root)
     return out
 
 
