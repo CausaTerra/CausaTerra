@@ -3,6 +3,10 @@ causaterra.warehouse.wikirate
 `wikirate_answers` (`tier="bulk"`, `redistribution="open"`): answers to a chosen list of WikiRate metrics, with the
 companies they concern and the identifiers WikiRate holds for them (LEI, ISIN, SEC CIK, Wikidata, OpenCorporates).
 
+**Do not join on these identifiers alone.** Some records carry another firm's LEI, ISIN or CIK (seen in data fetched
+2026-12), sometimes as the only record holding it, so a unique match does not show the match is right. Confirm each
+link against the company name, and leave a firm unlinked when the two disagree.
+
 WikiRate is a crowd-sourced, openly licensed collection of company sustainability answers (most carry CC BY 4.0;
 the licence is stored on every row). The default metric list has two groups, editable without code:
 
@@ -100,7 +104,12 @@ def _as_list(v: Any) -> list[str]:
 
 
 def parse_identifiers(raw: Any) -> dict[str, Any]:
-    """Flatten a WikiRate `company_identifiers` object into the identifier columns the spine uses."""
+    """
+    Flatten a WikiRate `company_identifiers` object into identifier columns named as in the spine.
+
+    The values are copied as WikiRate holds them, without validation, and can belong to another firm (see the module
+    docstring). Nothing in the spine reads them.
+    """
     ids = raw if isinstance(raw, dict) else {}
     cik = _as_list(ids.get("sec_central_index_key"))
     lei = _as_list(ids.get("legal_entity_identifier"))
