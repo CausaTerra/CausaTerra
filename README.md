@@ -239,6 +239,7 @@ Carbon-accounting sources so far:
 | `no_brreg_accounts` | Norway's Brønnøysund Register Centre: unit record (organisation form, NACE, employees, group, bankruptcy) and key figures of the last three years of annual accounts, consolidated and company, in the filing currency; no key needed | API (`open`, NLOD) |
 | `corporate_report_links` | Addresses of CDP, climate, sustainability and annual report PDFs on firms' own websites (site from the universe or Wikidata); obeys robots.txt, stops at refusals, downloads no PDF; partial coverage | Crawl (`fetch_only`) |
 | `report_pdf_register` | Where each PDF read by `report_pdfs` came from: source address, date, SHA-256, licence note (`stage_report_pdf` adds them) | Local files (`open`) |
+| `report_download_queue` | ASX and HKEX firm-years whose reports you download by hand, as their terms bar robots without consent; `stage_downloaded` records the files; no request is made | `--universe` with `year` (`open`) |
 | `wikirate_answers` | WikiRate answers (GRI, SBTi, Net Zero Tracker, Commons, GreenDex) with a per-row `license_confidence` (`sourced`, `label_trusted`, `unverified`, `upstream_restricted`); WikiRate's CC BY label covers its hosting, not upstream terms | API (`open`, filter with `open_wikirate_answers`) |
 | `nzdpu_emissions` | NZDPU company emissions; its terms are non-commercial with no bulk export, so it stays local | API, `--universe` (`fetch_only`) |
 | `osi_emissions` | Open Sustainability Index emissions (CC BY-SA 4.0); needs your own `OSI_API_KEY`; not yet run live | API, `--universe` (`open`) |

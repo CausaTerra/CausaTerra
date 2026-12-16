@@ -10,7 +10,8 @@ from causaterra.packs.carbon_accounting.sources import (  # noqa: F401
     factors,
     free_gap,
     report_pdfs,
+    report_queue,
     report_register,
 )
 
-__all__ = ["benchmarks", "esrs_ixbrl", "eu_osf", "factors", "free_gap", "report_pdfs", "report_register"]
+__all__ = ["benchmarks", "esrs_ixbrl", "eu_osf", "factors", "free_gap", "report_pdfs", "report_queue", "report_register"]
