@@ -18,6 +18,23 @@ from causaterra.core.spec import StudySpec
 from causaterra.core.study import Study
 
 
+def _command(args: argparse.Namespace) -> list[str]:
+    """The command as given, rebuilt from the parsed options. Paths are made portable on save."""
+    command = ["causaterra-run"]
+    for flag, value in (
+        ("--config", args.config),
+        ("--panel", args.panel),
+        ("--out-dir", args.out_dir),
+        ("--reps", args.reps),
+        ("--format", args.format),
+    ):
+        if value is not None:
+            command += [flag, str(value.resolve() if isinstance(value, Path) else value)]
+    if args.no_report:
+        command.append("--no-report")
+    return command
+
+
 def run_study_cli(argv: list[str] | None = None) -> int:
     """CLI entry point for `causaterra-run`: run a study from its YAML config and export it."""
     parser = argparse.ArgumentParser(description="Run a CausaTerra study from a YAML config.")
@@ -46,6 +63,7 @@ def run_study_cli(argv: list[str] | None = None) -> int:
         parser.error(f"Panel file not found: {panel_path}")
 
     result = Study(spec).run(panel_path=panel_path)
+    result.manifest.command = _command(args)
     att = result.manifest.attrition
     print(f"[CausaTerra] Panel: {att['raw_rows']} rows, {att['raw_firms']} units; "
           f"stacked: {att.get('stacked_rows', 0)} rows, cohorts {att.get('stacked_cohorts', [])}")

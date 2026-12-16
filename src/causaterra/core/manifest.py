@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
+import functools
 import hashlib
 import importlib.metadata
 import json
@@ -15,6 +16,9 @@ from pathlib import Path
 import platform
 import sys
 from typing import Any
+
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 
 from causaterra.core.home import default_home
 from causaterra.core.portable import (
@@ -33,6 +37,8 @@ from causaterra.core.portable import (
 SCHEMA_VERSION = "1.1"
 READABLE_SCHEMAS = ("1.0", "1.1")
 IN_MEMORY = "<in-memory-panel>"
+# Options of `causaterra-run` whose value is a path.
+PATH_OPTIONS = ("--config", "--panel", "--out-dir")
 
 
 def sha256_file(path: Path) -> str:
@@ -54,6 +60,50 @@ def _pkg_version(name: str) -> str | None:
         return importlib.metadata.version(name)
     except importlib.metadata.PackageNotFoundError:
         return None
+
+
+def _extras(name: str) -> list[str]:
+    return importlib.metadata.distribution(name).metadata.get_all("Provides-Extra") or []
+
+
+def dependency_versions(package: str = "causaterra") -> dict[str, str]:
+    """
+    Name and version of every installed distribution that `package` depends on, directly or
+    indirectly, including its optional extras other than `dev`. Empty when `package` itself
+    is not installed.
+    """
+    try:
+        extras = frozenset(_extras(package)) - {"dev"}
+    except importlib.metadata.PackageNotFoundError:
+        return {}
+    root = canonicalize_name(package)
+    found: dict[str, str] = {}
+    pending = [(root, extras)]
+    seen = set(pending)
+    while pending:
+        name, wanted = pending.pop()
+        for text in importlib.metadata.requires(name) or []:
+            requirement = Requirement(text)
+            marker = requirement.marker
+            if marker and not any(marker.evaluate({"extra": extra}) for extra in ("", *wanted)):
+                continue
+            dependency = canonicalize_name(requirement.name)
+            version = _pkg_version(dependency)
+            if version is None:
+                continue
+            found[dependency] = version
+            entry = (dependency, frozenset(requirement.extras))
+            if entry not in seen:
+                seen.add(entry)
+                pending.append(entry)
+    found.pop(root, None)
+    return dict(sorted(found.items()))
+
+
+@functools.lru_cache(maxsize=1)
+def _this_environment() -> dict[str, str]:
+    # Walking the metadata takes a while, and a process's installed packages do not change.
+    return dependency_versions()
 
 
 @dataclass
@@ -80,6 +130,10 @@ class RunManifest:
     spec: dict[str, Any] = field(default_factory=dict)
     # The study folder, relative to the manifest's folder (schema 1.1).
     study_root: str | None = None
+    # `causaterra-run` and the options it was given; empty for a run from Python.
+    command: list[str] = field(default_factory=list)
+    # Installed dependencies of CausaTerra, by name.
+    environment: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         # Known only to the run that made the manifest; never saved.
@@ -141,6 +195,7 @@ class RunManifest:
         manifest = cls(
             package_version=__version__,
             packages=pkg_versions,
+            environment=dict(_this_environment()),
             seed=int(seed),
             bootstrap_reps=int(bootstrap_reps),
             config_path=cfg_str,
@@ -192,6 +247,11 @@ class RunManifest:
 
         data["config_path"] = saved(data["config_path"])
         data["input_files"] = [{**item, "path": saved(item.get("path"))} for item in data["input_files"]]
+        command = data["command"]
+        data["command"] = [
+            saved(part) if index and command[index - 1] in PATH_OPTIONS else part
+            for index, part in enumerate(command)
+        ]
 
         spec = dict(data["spec"])
         if spec.get("config_path"):
