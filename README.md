@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://doi.org/10.5281/zenodo.25237748"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.25237748.svg"></a>
-  <a href="https://github.com/jgp-founder/CausaTerra/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/jgp-founder/CausaTerra/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/CausaTerra/CausaTerra/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/CausaTerra/CausaTerra/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%20%7C%203.12-blue">
   <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-green"></a>
 </p>
@@ -324,7 +324,7 @@ Cite the software with the **concept DOI** [10.5281/zenodo.25237748](https://doi
 
 ## Contributing
 
-Issues and pull requests are welcome at [github.com/jgp-founder/CausaTerra](https://github.com/jgp-founder/CausaTerra). Please run the test suite before opening a pull request, and do not change a golden number without explaining why it should move.
+Issues and pull requests are welcome at [github.com/CausaTerra/CausaTerra](https://github.com/CausaTerra/CausaTerra). Please run the test suite before opening a pull request, and do not change a golden number without explaining why it should move.
 
 ## Acknowledgements and required notices
 
