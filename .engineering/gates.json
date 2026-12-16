@@ -1,0 +1,4 @@
+{"gates": [
+  {"id": "unit", "cmd": ".venv\\Scripts\\python.exe -m pytest -q", "min_tier": "T0", "required": true, "timeout": 900},
+  {"id": "independence", "shell": "powershell", "cmd": "if (-not (Test-Path notes/forbidden_terms.txt)) { exit 2 }; git grep --untracked -nIiE -f notes/forbidden_terms.txt -- . ':(exclude)docs/DEVELOPMENT_HISTORY.csv'; if ($LASTEXITCODE -eq 1) { exit 0 } elseif ($LASTEXITCODE -eq 0) { exit 1 } else { exit $LASTEXITCODE }", "min_tier": "T0", "required": true, "timeout": 120}
+]}

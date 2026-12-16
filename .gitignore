@@ -14,3 +14,6 @@ notes/
 # Data home: fetched data stays local (see data/README.md)
 /data/*
 !/data/README.md
+
+# Gate results for the current tree
+.engineering/work/*/evidence.json
