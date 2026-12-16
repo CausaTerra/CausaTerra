@@ -243,7 +243,7 @@ Carbon-accounting sources so far:
 | `report_pdf_register` | Where each PDF read by `report_pdfs` came from: source address, date, SHA-256, licence note (`stage_report_pdf` adds them) | Local files (`open`) |
 | `report_download_queue` | ASX and HKEX firm-years whose reports you download by hand, as their terms bar robots without consent; `stage_downloaded` records the files; no request is made | `--universe` with `year` (`open`) |
 | `br_cvm_financials` | Brazil's CVM consolidated annual statements (assets, debt, equity, revenue, net income), 2010 to 2024, from M. Perlin's copy on Harvard Dataverse; link firms by `cnpj`, `cd_cvm`, ticker (with the CVM registration tables from the [cvmdata mirror](https://github.com/SidneyBissoli/cvmdata), ODbL) or exact name | `raw/br_cvm_financials/`, downloaded by hand (`open`) |
-| `wikirate_answers` | WikiRate answers (GRI, SBTi, Net Zero Tracker, Commons, GreenDex) with a per-row `license_confidence` (`sourced`, `label_trusted`, `unverified`, `upstream_restricted`); WikiRate's CC BY label covers its hosting, not upstream terms | API (`open`, filter with `open_wikirate_answers`) |
+| `wikirate_answers` | WikiRate answers (GRI, SBTi, Net Zero Tracker, Commons, GreenDex) with a per-row `license_confidence` (`sourced`, `label_trusted`, `unverified`, `upstream_restricted`); WikiRate's CC BY label covers its hosting, not upstream terms. Company identifiers (LEI, ISIN, CIK) are crowd-sourced and some records carry another firm's identifier, so do not join on them alone | API (`open`, filter with `open_wikirate_answers`) |
 | `nzdpu_emissions` | NZDPU company emissions; its terms are non-commercial with no bulk export, so it stays local | API, `--universe` (`fetch_only`) |
 | `osi_emissions` | Open Sustainability Index emissions (CC BY-SA 4.0); needs your own `OSI_API_KEY`; not yet run live | API, `--universe` (`open`) |
 | `us_treasury_10y` | FRED DGS10 annual mean of the 10-year Treasury yield; needs your own `FRED_API_KEY`; carries FRED's required notice | API (`open`) |
@@ -265,10 +265,11 @@ CausaTerra shares **code, not data**. Each user fetches into their own data home
 
 A public deposit also gets `<stem>_public.datapackage.json`, a [Frictionless data package](https://datapackage.org) description of the public panel: column types, sources and, when the firm and year columns identify each row, a primary key. It declares no licence for the package as a whole.
 
-Two things to know before publishing anything built on third-party aggregators:
+Three things to know when using third-party aggregators:
 
 - **An open label is not always the original publisher's licence.** `wikirate_answers` carries a per-row `license_confidence` (`sourced`, `label_trusted`, `unverified`, `upstream_restricted`); filter with `open_wikirate_answers` before a deposit.
 - **Share-alike applies.** Values from CC BY-SA sources (for example `osi_emissions`) carry the same licence into anything you adapt from them.
+- **Do not join on WikiRate identifiers alone.** WikiRate company records are crowd-sourced, and some carry another firm's LEI, ISIN or CIK (sometimes as the only record holding it, so a unique match does not prove the link is right). Confirm each link against the company name, and leave a firm unlinked when the two disagree.
 
 Free data also has gaps (supplier-level CDP detail, thin emerging-market financials, issue-level bond spreads, analyst revisions) and providers revise or remove records. Coverage is reported rather than hidden, and for replication you should archive a study's extracted panel with its provenance file.
 
