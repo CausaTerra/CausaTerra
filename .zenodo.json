@@ -12,7 +12,7 @@
   "related_identifiers": [
     {
       "relation": "isSupplementTo",
-      "identifier": "https://github.com/jgp-founder/CausaTerra",
+      "identifier": "https://github.com/CausaTerra/CausaTerra",
       "scheme": "url",
       "resource_type": "software"
     }

@@ -13,8 +13,8 @@ identifiers:
     value: "10.5281/zenodo.25237749"
     description: "Version DOI for v0.1.0 (the top-level doi is the concept DOI covering all versions)."
 license: MIT
-repository-code: "https://github.com/jgp-founder/CausaTerra"
-url: "https://github.com/jgp-founder/CausaTerra"
+repository-code: "https://github.com/CausaTerra/CausaTerra"
+url: "https://github.com/CausaTerra/CausaTerra"
 keywords:
   - carbon-accounting
   - climate-risk
