@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from causaterra.core.datapackage import data_package
 from causaterra.core.licence import DataMeta, evaluate_deposit_verdict, split_public_deposit
 from causaterra.core.portable import local_folders, portable_path, portable_settings, sweep
 from causaterra.warehouse.home import DataHome, write_table_file
@@ -248,9 +249,21 @@ def extract_panel(
         dep_manifest_path = out.with_suffix(out.suffix + ".public_deposit.json")
         dep_manifest["public_panel_file"] = pub_path.name
         _write_saved_json(dep_manifest_path, dep_manifest, study_dir, home.root)
+        descriptor, reason = data_package(
+            public_df,
+            file_name=pub_path.name,
+            unit_col=recipe.unit_col,
+            time_col=recipe.time_col,
+            sources=provenance["data_sources"],
+        )
+        descriptor_path = out.with_name(f"{out.stem}_public.datapackage.json")
+        _write_saved_json(descriptor_path, descriptor, study_dir, home.root)
+        if reason:
+            print(f"[Extract] {descriptor_path.name} has no primary key: {reason}.")
         provenance["public_deposit"] = {
             "public_panel": pub_path.name,
             "manifest": dep_manifest_path.name,
+            "datapackage": descriptor_path.name,
             "redacted_columns": dep_manifest["redacted_columns"],
         }
 

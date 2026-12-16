@@ -103,7 +103,8 @@ def test_no_written_file_names_a_local_folder(local, suffix):
     names = {p.name for p in written}
     assert {
         f"panel.{suffix}", f"panel_public.{suffix}", f"panel.{suffix}.provenance.json",
-        f"panel.{suffix}.public_deposit.json", "run_manifest.json", "replication_report.md",
+        f"panel.{suffix}.public_deposit.json", "panel_public.datapackage.json", "run_manifest.json",
+        "replication_report.md",
     } <= names
     assert scan(written, [study, home.root, Path.home()]) == []
 
