@@ -210,8 +210,8 @@ A manifest with adapters gets a `verify` warning: adapter inputs are not recorde
 5. Compare the set of tables, then each by column: exact for text, tolerance for numbers.
 6. List package version differences as warnings.
 
-Tolerances follow the golden tests: a tight default, `1e-5` when the recorded `analysis` is iterative (`heckman`, under
-whatever table name), and the same list of noise-derived columns, moved into the package so both use one definition.
+Tolerances follow the golden tests: a tight default, `1e-5` when the analysis the re-run used is iterative (`heckman`, under
+whatever table name; a recorded `analysis` that differs from it fails), and the same list of noise-derived columns, moved into the package so both use one definition.
 
 ### Data package (D8)
 
@@ -297,7 +297,10 @@ Path decision: `.engineering/adr/0001-portable-paths-in-provenance.md`.
 Ship as `0.1.1` when the maintainer asks. No data migration: old manifests are read, never rewritten. Release notes state
 what is newly refused (a `table` or `figure` name with a path in it; mixed units where `<column>_unit` columns exist; a
 manifest with a network path, on Windows a path with no drive letter that starts with a separator, a dot file or no known
-`schema_version`) and that `verify` no longer prints computed hashes.
+`schema_version`) and that `verify` no longer prints computed hashes. From [code review 1](reviews/code1.md): a
+recorded `study_root` that is a link, a malformed manifest, a manifest with no table or artifact and a re-run that
+compares no table fail; a config with no recorded hash is reported as not checked; and on pandas 2, a roll-up over
+categorical keys lists only the combinations that occur.
 Rollback is a revert; manifests written as `1.1` still load in `0.1.0` (unknown keys are ignored, `core/manifest.py:149`),
 but `0.1.0` cannot resolve their relative paths from another directory.
 

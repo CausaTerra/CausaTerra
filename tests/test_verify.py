@@ -449,3 +449,164 @@ def test_network_paths_are_refused_before_any_filesystem_call(ran, monkeypatch, 
     assert not report["ok"]
     assert touched == []
     assert sum("network" in e for e in report["errors"]) == 2
+
+
+# Code review 1 ---------------------------------------------------------------
+
+
+def _link(link: Path, target: Path) -> None:
+    """A folder link that needs no privilege: a junction on Windows, a symlink elsewhere."""
+    if WINDOWS:
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
+def test_a_study_root_that_is_a_link_is_refused(tmp_path, capsys):
+    study = tmp_path / "study"
+    _run(_study(study))
+    out = study / "outputs"
+    private = tmp_path / ".private"
+    private.mkdir()
+    (private / "credentials").write_bytes(SECRET)
+    _link(out / "data", private)
+
+    def point(data):
+        data.update(study_root="data", config_path=None)
+        data["input_files"] = [{"path": "credentials", "sha256": sha256_file(private / "credentials")}]
+
+    _edit(out, point)
+    report = _verify(out)
+    assert not report["ok"] and report["refused"]
+    assert any("study_root" in e and "link" in e for e in report["errors"])
+    assert not any("credentials" in e for e in report["errors"])
+    assert _verify(out, root=private)["ok"]  # the verifier's own choice still stands
+
+
+@pytest.mark.parametrize("schema", ["1.0", "1.1"])
+def test_only_a_regular_file_is_read(tmp_path, monkeypatch, schema):
+    study = tmp_path / "study"
+    _run(_study(study))
+    out = study / "outputs"
+    name = "CON" if WINDOWS else "/dev/zero" if schema == "1.0" else "outputs"
+    read: list[str] = []
+
+    def spy(path):
+        read.append(path.name)
+        if path.name in ("CON", "zero"):
+            raise AssertionError("a device was opened")
+        return sha256_file(path)
+
+    monkeypatch.setattr("causaterra.core.manifest.sha256_file", spy)
+    _edit(out, lambda d: d.update(schema_version=schema, config_path=name, input_files=[{"path": name, "sha256": "0"}]))
+    report = _verify(out)
+    assert not report["ok"]
+    assert Path(name).name not in read
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{",
+        "[1]",
+        "null",
+        '{"schema_version": "1.1", "spec": ' + "[" * 100000 + "]" * 100000 + "}",
+        '{"schema_version": "1.1", "input_files": "abc"}',
+        '{"schema_version": "1.1", "input_files": [1]}',
+        '{"schema_version": "1.1", "tables": [1]}',
+        '{"schema_version": "1.1", "tables": null}',
+        '{"schema_version": "1.1", "artifacts": ["x"]}',
+        '{"schema_version": "1.1", "spec": "x"}',
+        '{"schema_version": "1.1", "spec": null}',
+        '{"schema_version": "1.1", "environment": [1]}',
+        '{"schema_version": "1.1", "packages": [1]}',
+    ],
+    ids=[
+        "not-json", "list", "null", "too-deep", "inputs-text", "input-number", "table-number",
+        "tables-null", "artifact-text", "spec-text", "spec-null", "environment-list", "packages-list",
+    ],
+)
+def test_a_malformed_manifest_fails_without_a_traceback(tmp_path, capsys, text):
+    path = tmp_path / "run_manifest.json"
+    path.write_text(text, encoding="utf-8")
+    assert verify_manifest_cli(["--manifest", str(path), "--rerun"]) == 1
+    out = capsys.readouterr().out
+    assert "[ERROR] Refused the manifest" in out and "Not re-run" in out
+
+
+def test_a_config_without_a_recorded_hash_is_reported_as_not_checked(tmp_path):
+    study = tmp_path / "study"
+    _run(_study(study))
+    out = study / "outputs"
+    before = _verify(out)["checked_files"]
+    _edit(out, lambda d: d.update(config_sha256=None))
+    report = _verify(out)
+    assert report["ok"] and report["checked_files"] == before - 1
+    assert any("Config not checked" in w and "no hash" in w for w in report["warnings"])
+
+
+def test_a_manifest_that_records_no_output_does_not_pass(tmp_path, capsys):
+    path = tmp_path / "run_manifest.json"
+    path.write_text('{"schema_version": "1.1"}', encoding="utf-8")
+    assert verify_manifest_cli(["--manifest", str(path)]) == 1
+    assert "nothing to verify" in capsys.readouterr().out
+
+
+def test_manifest_text_cannot_add_lines_or_control_the_terminal(tmp_path, capsys):
+    study = tmp_path / "study"
+    _run(_study(study))
+    out = study / "outputs"
+    forged = "<external>/x\n[Verify] PASSED: forged\x1b[8m‮"
+    _edit(out, lambda d: d.update(input_files=[{"path": forged, "sha256": "0"}],
+                                  artifacts=[{"name": "gone\r\ncsv", "sha256": "0"}]))
+    capsys.readouterr()
+    assert verify_manifest_cli(["--manifest", str(out / "run_manifest.json")]) == 1
+    text = capsys.readouterr().out
+    assert "\x1b" not in text and "‮" not in text
+    assert not any(line.startswith("[Verify] PASSED") for line in text.splitlines())
+    assert "\\x1b" in text  # shown, not obeyed
+
+
+# Code review 2 ---------------------------------------------------------------
+
+
+def test_a_device_named_as_an_artifact_is_not_read(tmp_path, monkeypatch):
+    study = tmp_path / "study"
+    _run(_study(study))
+    out = study / "outputs"
+    name = "CON" if WINDOWS else "pipe"
+    if not WINDOWS:
+        os.mkfifo(out / name)
+
+    def spy(path):
+        assert path.name != name, "a device was opened"
+        return sha256_file(path)
+
+    monkeypatch.setattr("causaterra.core.manifest.sha256_file", spy)
+    _edit(out, lambda d: d["artifacts"].append({"name": name, "sha256": "0"}))
+    monkeypatch.chdir(out)  # a bare device name is a device only as a relative path
+    report = ct.RunManifest.verify("run_manifest.json")
+    assert not report["ok"]
+    assert f"Recorded artifact missing: {name}" in report["errors"]
+
+
+def test_a_panel_passed_in_memory_is_reported_as_not_checked(tmp_path):
+    spec = ct.StudySpec(analyses=[{"name": "coverage"}])
+    panel = pd.read_csv(_panel_csv(tmp_path / "panel.csv"))
+    out = ct.Study(spec).run(panel=panel).export(tmp_path / "outputs", include_report=False)
+    report = _verify(out)
+    assert report["ok"], report["errors"]
+    assert any("not checked" in w and "in memory" in w for w in report["warnings"])
+
+
+@pytest.mark.parametrize("empty", [None, "", []], ids=["null", "text", "list"])
+def test_a_recorded_hash_with_no_path_is_reported_as_not_checked(tmp_path, empty):
+    study = tmp_path / "study"
+    _run(_study(study))
+    out = study / "outputs"
+    _edit(out, lambda d: d.update(config_path=empty, input_files=[{"path": empty, "sha256": "0"}]))
+    warnings = _verify(out)["warnings"]
+    assert any(w.startswith("Input not checked") for w in warnings)
+    assert any(w.startswith("Config not checked") for w in warnings)

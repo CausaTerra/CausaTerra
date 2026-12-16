@@ -139,3 +139,25 @@ def test_convert_units_accepts_categorical_units_and_integer_values():
     df = pd.DataFrame({"e": pd.array([1, None], dtype="Int64"), "e_unit": pd.Categorical(["TJ", None])})
     out = ct.convert_units(df, "e", "GJ")
     assert out.e[0] == 1000.0 and out.e_unit[0] == "GJ" and pd.isna(out.e_unit[1])
+
+
+def test_categorical_keys_keep_each_unit_on_its_own_row(monkeypatch):
+    """pandas 2 lists every combination of categorical keys unless told otherwise."""
+    original = pd.DataFrame.groupby
+
+    def observed_false(self, *args, **kwargs):
+        kwargs.setdefault("observed", False)
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(pd.DataFrame, "groupby", observed_false)
+    df = pd.DataFrame(
+        {
+            "firm": pd.Categorical(["a", "b"]),
+            "year": pd.Categorical([2021, 2020]),
+            "v": [1.0, 4.0],
+            "v_unit": ["EUR", "USD"],
+        }
+    )
+    out = _roll(df, SUM)
+    rows = [tuple(row) for row in out[["firm", "year", "total", "total_unit"]].itertuples(index=False)]
+    assert rows == [("a", 2021, 1.0, "EUR"), ("b", 2020, 4.0, "USD")]

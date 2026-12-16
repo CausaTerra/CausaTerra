@@ -11,6 +11,8 @@ Command-line entry points.
 from __future__ import annotations
 
 import argparse
+from contextlib import redirect_stderr, redirect_stdout
+import io
 from pathlib import Path
 
 from causaterra.core.manifest import RunManifest
@@ -73,6 +75,11 @@ def run_study_cli(argv: list[str] | None = None) -> int:
     return 0
 
 
+def _printable(text: str) -> str:
+    """`text` on one line, with control characters shown instead of sent to the terminal."""
+    return "".join(c if c.isprintable() else repr(c)[1:-1] for c in text)
+
+
 def verify_manifest_cli(argv: list[str] | None = None) -> int:
     """CLI entry point for `causaterra-verify`: validate a run_manifest.json and its outputs."""
     parser = argparse.ArgumentParser(description="Verify a CausaTerra run_manifest.json and output artifacts.")
@@ -97,21 +104,33 @@ def verify_manifest_cli(argv: list[str] | None = None) -> int:
         args.manifest, check_inputs=not args.skip_inputs, root=args.root, home=args.home, panel=args.panel
     )
     print(f"[Verify] Checked {report['checked_files']} file(s) from {report['manifest_path']}")
+    again = None
     if args.rerun:
         if report["refused"]:
             report["errors"].append("Not re-run: the manifest was refused above.")
         else:
-            again = rerun(args.manifest, root=args.root, home=args.home, panel=args.panel)
+            # The study's own messages can carry the sender's column names, so they are
+            # held back and shown marked, one safe line each.
+            said = io.StringIO()
+            try:
+                with redirect_stdout(said), redirect_stderr(said):
+                    again = rerun(args.manifest, root=args.root, home=args.home, panel=args.panel)
+            finally:
+                for line in said.getvalue().splitlines():
+                    print(f"  [RUN] {_printable(line)}")
             print(f"[Verify] Re-run compared {again['tables_compared']} table(s).")
             report["errors"] += [e for e in again["errors"] if e not in report["errors"]]
             report["warnings"] += again["warnings"]
         report["ok"] = not report["errors"]
     for warn in report["warnings"]:
-        print(f"  [WARN] {warn}")
+        print(f"  [WARN] {_printable(warn)}")
     for err in report["errors"]:
-        print(f"  [ERROR] {err}")
+        print(f"  [ERROR] {_printable(err)}")
 
     if report["ok"]:
+        if again:
+            print("[Verify] The re-run compared the CSV tables only; other files were checked against "
+                  "the hashes in the manifest.")
         print("[Verify] PASSED: all hashes and expected outputs verified.")
         return 0
 

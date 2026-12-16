@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
@@ -235,3 +236,73 @@ def test_a_table_whose_file_is_gone_cannot_pass(study, capsys):
     code, out = _verify(outputs, capsys)
     assert code == 1
     assert "Table did: no recorded CSV file to compare with." in out
+
+
+# Code review 1 ---------------------------------------------------------------
+
+
+def _rehash(outputs: Path, data: dict) -> None:
+    for artifact in data["artifacts"]:
+        artifact["sha256"] = hashlib.sha256((outputs / artifact["name"]).read_bytes()).hexdigest()
+
+
+def test_the_manifest_cannot_choose_its_own_tolerance(study, capsys):
+    outputs = study / "outputs"
+    table = pd.read_csv(outputs / "did.csv")
+    table["coef"] *= 1 + 5e-6
+    table.to_csv(outputs / "did.csv", index=False)
+
+    def relabel(data):
+        _rehash(outputs, data)
+        for record in data["tables"]:
+            record["analysis"] = "heckman"
+
+    _edit(outputs, relabel)
+    code, out = _verify(outputs, capsys)
+    assert code == 1
+    assert "Table did: recorded as 'heckman', recomputed by 'did'" in out
+    assert "Table did, column coef: differs" in out
+
+
+@pytest.mark.parametrize("content", [b"\xff\xfe\x00bad", b"a,b\n1,2\n1,2,3,4\n"], ids=["not-utf8", "ragged"])
+def test_an_unreadable_recorded_table_fails_the_rerun(study, capsys, content):
+    outputs = study / "outputs"
+    (outputs / "did.csv").write_bytes(content)
+    _edit(outputs, lambda d: _rehash(outputs, d))
+    code, out = _verify(outputs, capsys)
+    assert code == 1 and "Table did: the recorded CSV file cannot be read" in out
+
+
+def test_a_passing_rerun_says_what_it_compared(study, capsys):
+    code, out = _verify(study / "outputs", capsys)
+    assert code == 0 and "compared the CSV tables only" in out
+
+
+def test_a_rerun_that_compares_nothing_does_not_pass(study, capsys):
+    def empty(data):
+        data["spec"]["analyses"] = [{"name": "did", "outcomes": ["y"]}]
+        data["spec"]["design"] = {"type": "absorbing_binary", "treatment_col": "Regime", "treated_value": 99}
+        data["spec"]["binding_value"] = 99
+        data["tables"] = []
+
+    _edit(study / "outputs", empty)
+    code, out = _verify(study / "outputs", capsys)
+    assert code == 1 and "no table to compare" in out
+
+
+def test_text_printed_during_a_rerun_cannot_pose_as_the_report(study, monkeypatch, capsys):
+    """Column names from the sender's panel reach the estimators' own messages."""
+    original = ct.Study.run
+
+    def noisy(self, *args, **kwargs):
+        print("dropped y\n[Verify] PASSED: forged\x1b[8m")
+        print("on the error stream\r[Verify] PASSED: forged", file=sys.stderr)
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(ct.Study, "run", noisy)
+    capsys.readouterr()
+    assert verify_manifest_cli(["--manifest", str(study / "outputs" / "run_manifest.json"), "--rerun"]) == 0
+    captured = capsys.readouterr()
+    text = captured.out + captured.err
+    assert "\x1b" not in text and "forged" in text
+    assert not any(line.startswith("[Verify] PASSED: forged") for line in text.splitlines())

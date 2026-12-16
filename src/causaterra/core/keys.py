@@ -344,6 +344,12 @@ class RollupRule:
         return any([self.unit_column(c, df) is not None for c in columns])
 
 
+# Every grouping in a roll-up must list the same groups in the same order, because unit labels
+# are placed by group number. `observed` is explicit: pandas 2 would otherwise list every
+# combination of categorical keys.
+_GROUPS: dict[str, Any] = {"dropna": False, "sort": True, "observed": True}
+
+
 def _group_units(
     work: pd.DataFrame, rule: RollupRule, valid: pd.Series, group_cols: list[str]
 ) -> dict[str, pd.Series]:
@@ -352,7 +358,7 @@ def _group_units(
     declared = {c: u for c, u in declared.items() if u is not None}
     if not declared:
         return {}
-    group = work.groupby(group_cols, dropna=False, sort=True).ngroup()
+    group = work.groupby(group_cols, **_GROUPS).ngroup()
     found: dict[str, pd.Series] = {}
     for column, unit_col in declared.items():
         units = stripped(work[unit_col])[valid]
@@ -404,7 +410,7 @@ def rollup_panel(
     )
 
     gkeys = list(group_cols)
-    grouped = work.groupby(gkeys, dropna=False, sort=True)
+    grouped = work.groupby(gkeys, **_GROUPS)
     result = grouped.size().rename("_total_rows").reset_index()
     below_cov: dict[str, int] = {}
 
@@ -422,7 +428,7 @@ def rollup_panel(
             valid_flag = val.notna().astype(int)
             work["_tmp_v"] = val.fillna(0.0) * ent_w
             work["_tmp_n"] = valid_flag
-            agg_df = work.groupby(gkeys, dropna=False, sort=True).agg(
+            agg_df = work.groupby(gkeys, **_GROUPS).agg(
                 _sum=("_tmp_v", "sum"), _valid=("_tmp_n", "sum")
             ).reset_index(drop=True)
             cov = agg_df["_valid"] / np.maximum(exp_series, 1.0)
@@ -439,7 +445,7 @@ def rollup_panel(
             work["_tmp_vw"] = np.where(valid, val * eff_w, 0.0)
             work["_tmp_w"] = eff_w
             work["_tmp_n"] = valid.astype(int)
-            agg_df = work.groupby(gkeys, dropna=False, sort=True).agg(
+            agg_df = work.groupby(gkeys, **_GROUPS).agg(
                 _vw=("_vw" if False else "_tmp_vw", "sum"),
                 _w=("_tmp_w", "sum"),
                 _valid=("_tmp_n", "sum"),
@@ -457,7 +463,7 @@ def rollup_panel(
             work["_tmp_num"] = np.where(valid, num * ent_w, 0.0)
             work["_tmp_den"] = np.where(valid, den * ent_w, 0.0)
             work["_tmp_n"] = valid.astype(int)
-            agg_df = work.groupby(gkeys, dropna=False, sort=True).agg(
+            agg_df = work.groupby(gkeys, **_GROUPS).agg(
                 _num=("_tmp_num", "sum"),
                 _den=("_tmp_den", "sum"),
                 _valid=("_tmp_n", "sum"),
