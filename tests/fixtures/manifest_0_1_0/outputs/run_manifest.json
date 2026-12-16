@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0",
+  "package_version": "0.1.0",
+  "created_at_utc": "2026-12-16T08:56:23.232538+00:00",
+  "python_version": "3.12.16",
+  "platform": "Windows-11",
+  "packages": {
+    "causaterra": "0.1.0.dev0",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scipy": "1.18.1",
+    "pyarrow": "26.0.1",
+    "pyyaml": "6.0.5",
+    "matplotlib": "3.11.2"
+  },
+  "seed": 42,
+  "bootstrap_reps": 9,
+  "config_path": "study.yaml",
+  "config_sha256": "0d3d245df395f450f84a5452c279ee3cc706a4f36cf42afcb594d1ea962ce0f3",
+  "input_files": [
+    {
+      "path": "panel.csv",
+      "sha256": "7477a9239fdeb28f6ae8e1738cee8f2aceeacdfb092660ff7f083088bac1a23e",
+      "size_bytes": 327
+    }
+  ],
+  "attrition": {
+    "design_type": "absorbing_binary",
+    "raw_rows": 18,
+    "raw_firms": 6,
+    "years": [
+      2020,
+      2021,
+      2022
+    ],
+    "stacked_rows": 18,
+    "stacked_firms": 6,
+    "stacked_cohorts": [
+      2022
+    ],
+    "metrics": {}
+  },
+  "tables": [
+    {
+      "name": "coverage",
+      "analysis": "coverage"
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "coverage.csv",
+      "sha256": "af429b00a87becfe2d1f2c0950997b3602032107d812108e3ec31299aba7662d",
+      "size_bytes": 63
+    }
+  ],
+  "data_sources": [],
+  "deposit_verdict": {},
+  "spec": {
+    "study_name": null,
+    "panel_path": "panel.csv",
+    "out_dir": "outputs",
+    "config_path": "study.yaml",
+    "unit_col": "ticker",
+    "time_col": "year",
+    "sector_col": "sector",
+    "jurisdiction_col": "jurisdiction",
+    "cluster_secondary_col": "ticker",
+    "bootstrap_cluster_col": "jurisdiction",
+    "regime_col": "Regime",
+    "binding_value": 2,
+    "transitional_value": 1,
+    "pre_window": 3,
+    "post_window": 2,
+    "exclude_transitional_controls": false,
+    "design": null,
+    "packs": [],
+    "controls": [],
+    "adapters": [],
+    "metrics": [],
+    "preset": null,
+    "preset_options": {},
+    "analyses": [
+      {
+        "name": "coverage"
+      }
+    ],
+    "extract": {},
+    "reps": 9,
+    "seed": 42,
+    "export_formats": [
+      "csv"
+    ]
+  }
+}

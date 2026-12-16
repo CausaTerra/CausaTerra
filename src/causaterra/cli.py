@@ -3,7 +3,7 @@ causaterra.cli
 Command-line entry points.
 
     causaterra-run --config study.yaml [--panel panel.csv] [--out-dir outputs] [--reps 999]
-    causaterra-verify --manifest outputs/run_manifest.json
+    causaterra-verify --manifest outputs/run_manifest.json [--root DIR] [--home DIR] [--panel FILE]
     causaterra-ingest [--home DIR] [--sources a,b] [--refresh] [--offline] [--list]
     causaterra-extract --config study.yaml [--home DIR]
 """
@@ -68,9 +68,14 @@ def verify_manifest_cli(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Skip verifying input dataset and config SHA-256 hashes.",
     )
+    parser.add_argument("--root", type=Path, default=None, help="Study folder that recorded paths are read from.")
+    parser.add_argument("--home", type=Path, default=None, help="Data home that $CAUSATERRA_HOME paths are read from.")
+    parser.add_argument("--panel", type=Path, default=None, help="The panel file, accepted only if its hash matches.")
     args = parser.parse_args(argv)
 
-    report = RunManifest.verify(args.manifest, check_inputs=not args.skip_inputs)
+    report = RunManifest.verify(
+        args.manifest, check_inputs=not args.skip_inputs, root=args.root, home=args.home, panel=args.panel
+    )
     print(f"[Verify] Checked {report['checked_files']} file(s) from {report['manifest_path']}")
     for warn in report["warnings"]:
         print(f"  [WARN] {warn}")

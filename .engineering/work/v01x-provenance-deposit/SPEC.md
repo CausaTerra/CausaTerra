@@ -157,7 +157,9 @@ its value as two items.
 
 `study_root` records the study folder relative to the manifest's folder, only in these forms: `.`, `..`, `../..`, or up
 to two `..` followed by one name, or one name. Anything else is `null`. A name that starts with `.` is also treated as
-`null` when the manifest is read, so a manifest cannot make a dot folder the study folder (`D16`); `--root` still can.
+`null` when the manifest is read, so a manifest cannot make a dot folder the study folder (`D16`); `--root` still can. A
+recorded value that is not an allowed form is used as none and, unless `--root` is given, fails `verify` (AC14); a run
+never writes one.
 
 ### Verify and re-run (D2, D5, D9, D11, D12)
 

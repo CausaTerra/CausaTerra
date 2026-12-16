@@ -1,0 +1,5 @@
+panel: panel.csv
+out_dir: outputs
+reps: 9
+analyses:
+  - {name: coverage}
