@@ -142,7 +142,7 @@ class RunManifest:
     """Reproducibility manifest written to `run_manifest.json`."""
 
     schema_version: str | None = SCHEMA_VERSION
-    package_version: str = "0.1.0"
+    package_version: str = "0.1.1"
     created_at_utc: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     python_version: str = field(default_factory=lambda: sys.version.split()[0])
     platform: str = field(default_factory=platform.platform)

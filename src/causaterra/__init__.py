@@ -49,7 +49,7 @@ from causaterra.packs.carbon_accounting import compute_cmw
 from causaterra.plugins import BaseDataAdapter, get_adapter, list_adapters, register_adapter
 from causaterra.reporting import ReportBundle
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 from causaterra.core.units import UnitError, convert_units
 
 __all__ = [
