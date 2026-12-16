@@ -13,11 +13,13 @@ Entity–time backbone for cross-pillar sustainability panels:
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 import pandas as pd
+
+from causaterra.core.units import UnitError, stripped
 
 ENTITY_TABLES: dict[str, tuple[str, ...]] = {
     "firms": (
@@ -279,6 +281,9 @@ class RollupRule:
     Explicit aggregation contract for rolling high-frequency or sub-entity metrics up to a
     coarser study unit-period (e.g. `service-day -> firm-year` or `facility-year -> firm-year`).
 
+    A unit column declared in `unit_cols`, or else named `<column>_unit`, must hold one unit
+    per group for the rows that contribute. The output then carries `<out_col>_unit`.
+
     Unweighted averages of ratios/intensities (e.g. SCI, carbon intensity) are disallowed:
     use `agg="ratio_of_sums"` with `numerator_col` and `denominator_col`, or
     `agg="weighted_mean"` with `weight_col`.
@@ -292,6 +297,7 @@ class RollupRule:
     denominator_col: str | None = None
     min_coverage: float = 0.80
     expected_count: int | str | None = None
+    unit_cols: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.agg not in VALID_ROLLUP_AGGS:
@@ -311,6 +317,59 @@ class RollupRule:
             raise ValueError(
                 f"RollupRule({self.out_col!r}, agg='ratio_of_sums') requires `numerator_col` and `denominator_col`."
             )
+        own = {self.value_col, self.weight_col, self.numerator_col, self.denominator_col}
+        unknown = sorted(set(self.unit_cols) - own)
+        if unknown:
+            raise ValueError(f"RollupRule({self.out_col!r}): unit_cols names columns the rule does not use: {unknown}.")
+
+    def inputs(self) -> tuple[str, ...]:
+        """The columns this aggregation reads; the first one or two decide the output unit."""
+        if self.agg == "sum":
+            return (self.value_col,)
+        if self.agg == "weighted_mean":
+            return (self.value_col, self.weight_col)
+        return (self.numerator_col, self.denominator_col)
+
+    def unit_column(self, column: str, df: pd.DataFrame) -> str | None:
+        """The column holding the unit of `column`, when one is declared."""
+        declared = self.unit_cols.get(column)
+        if declared is None:
+            return f"{column}_unit" if f"{column}_unit" in df.columns else None
+        if declared not in df.columns:
+            raise UnitError(f"RollupRule({self.out_col!r}): the unit column {declared!r} of {column!r} is not in the data.")
+        return declared
+
+    def has_output_unit(self, df: pd.DataFrame) -> bool:
+        columns = self.inputs() if self.agg == "ratio_of_sums" else self.inputs()[:1]
+        return any([self.unit_column(c, df) is not None for c in columns])
+
+
+def _group_units(
+    work: pd.DataFrame, rule: RollupRule, valid: pd.Series, group_cols: list[str]
+) -> dict[str, pd.Series]:
+    """For each input of `rule` with a declared unit: the one unit of each group, by group number."""
+    declared = {c: rule.unit_column(c, work) for c in rule.inputs()}
+    declared = {c: u for c, u in declared.items() if u is not None}
+    if not declared:
+        return {}
+    group = work.groupby(group_cols, dropna=False, sort=True).ngroup()
+    found: dict[str, pd.Series] = {}
+    for column, unit_col in declared.items():
+        units = stripped(work[unit_col])[valid]
+        by_group = units.groupby(group[valid])
+        mixed = units.isna().groupby(group[valid]).any() | (by_group.nunique() > 1)
+        if mixed.any():
+            number = mixed[mixed].index[0]
+            rows = units[group[valid] == number]
+            held = sorted({"no unit" if pd.isna(u) else repr(u) for u in rows})
+            first = group == number
+            raise UnitError(
+                f"RollupRule({rule.out_col!r}): {column!r} holds {', '.join(held)} in group "
+                + ", ".join(f"{c}={work.loc[first, c].tolist()[0]!r}" for c in group_cols)
+                + "."
+            )
+        found[column] = by_group.first()
+    return found
 
 
 def rollup_panel(
@@ -333,7 +392,9 @@ def rollup_panel(
 
     work = df.dropna(subset=list(group_cols)).copy()
     if work.empty:
-        cols = [*group_cols, *(r.out_col for r in rules)]
+        cols = list(group_cols)
+        for r in rules:
+            cols += [r.out_col, *([f"{r.out_col}_unit"] if r.has_output_unit(df) else [])]
         return pd.DataFrame(columns=cols), {"groups": 0, "below_min_coverage": {r.out_col: 0 for r in rules}}
 
     ent_w = (
@@ -357,6 +418,7 @@ def rollup_panel(
 
         if rule.agg == "sum":
             val = pd.to_numeric(work[rule.value_col], errors="coerce")
+            units = _group_units(work, rule, val.notna(), gkeys)
             valid_flag = val.notna().astype(int)
             work["_tmp_v"] = val.fillna(0.0) * ent_w
             work["_tmp_n"] = valid_flag
@@ -372,6 +434,7 @@ def rollup_panel(
             val = pd.to_numeric(work[rule.value_col], errors="coerce")
             w_col = pd.to_numeric(work[rule.weight_col], errors="coerce")
             valid = val.notna() & w_col.notna() & (w_col > 0)
+            units = _group_units(work, rule, valid, gkeys)
             eff_w = np.where(valid, w_col * ent_w, 0.0)
             work["_tmp_vw"] = np.where(valid, val * eff_w, 0.0)
             work["_tmp_w"] = eff_w
@@ -390,6 +453,7 @@ def rollup_panel(
             num = pd.to_numeric(work[rule.numerator_col], errors="coerce")
             den = pd.to_numeric(work[rule.denominator_col], errors="coerce")
             valid = num.notna() & den.notna()
+            units = _group_units(work, rule, valid, gkeys)
             work["_tmp_num"] = np.where(valid, num * ent_w, 0.0)
             work["_tmp_den"] = np.where(valid, den * ent_w, 0.0)
             work["_tmp_n"] = valid.astype(int)
@@ -404,6 +468,15 @@ def rollup_panel(
                 ok, agg_df["_num"] / np.where(agg_df["_den"] > 0, agg_df["_den"], np.nan), np.nan
             )
             below_cov[rule.out_col] = int((~ok).sum())
+
+        if rule.has_output_unit(work):
+            labels = [units.get(c, pd.Series(dtype="string")).reindex(range(len(result))) for c in rule.inputs()]
+            if rule.agg == "ratio_of_sums":
+                unit = labels[0].fillna("?") + "/" + labels[1].fillna("?")
+                unit = unit.mask(labels[0].isna() & labels[1].isna())
+            else:
+                unit = labels[0]
+            result[f"{rule.out_col}_unit"] = unit.astype("string").to_numpy()
 
     result = result.drop(columns=["_total_rows"])
     diagnostics = {

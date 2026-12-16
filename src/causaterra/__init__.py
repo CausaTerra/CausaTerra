@@ -50,6 +50,7 @@ from causaterra.plugins import BaseDataAdapter, get_adapter, list_adapters, regi
 from causaterra.reporting import ReportBundle
 
 __version__ = "0.1.0"
+from causaterra.core.units import UnitError, convert_units
 
 __all__ = [
     "__version__",
@@ -91,6 +92,8 @@ __all__ = [
     "list_adapters",
     "register_adapter",
     "rollup_panel",
+    "UnitError",
+    "convert_units",
     "split_public_deposit",
     "verify_public_deposit",
     # Metric registry
