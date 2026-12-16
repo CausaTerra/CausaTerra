@@ -60,7 +60,7 @@ These fields do not all run difference-in-differences. What they share is the da
 | `climate` | Planned (`v0.4.0`): facility hazard exposure, continuous-dose DiD, spatial SEs |
 | `greenops` | Planned (`v0.5.0`): SCI, grid-intensity wedge, GenAI query carbon and water |
 
-Version `0.1.0`. The import package is `causaterra`.
+Version `0.1.1`. The import package is `causaterra`.
 
 ## How it works
 

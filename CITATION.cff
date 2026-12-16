@@ -6,7 +6,7 @@ authors:
   - given-names: "John Goyena"
     family-names: "Pardiñas"
     orcid: "https://orcid.org/0009-0004-1092-671X"
-version: 0.1.0
+version: 0.1.1
 doi: "10.5281/zenodo.25237748"
 identifiers:
   - type: doi
