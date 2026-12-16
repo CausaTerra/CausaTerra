@@ -1,6 +1,5 @@
 """
-`add_market_proxies` (ported from SP10 script 12; checked against its output at zero difference on 5,857 firm-years,
-see the development record) and the `us_treasury_10y` rate source (network mocked).
+`add_market_proxies` and the `us_treasury_10y` rate source (network mocked).
 """
 
 from __future__ import annotations

@@ -7,7 +7,7 @@ NZDPU re-publishes company disclosures (largely CDP), whose terms are not verifi
 is `fetch_only` and, like `simfin_statements`, never writes into the open firm spine.
 
 Firms are linked by exact LEI (only about 22% of NZDPU companies have a valid one), else by a unique exact normalised name (no substring or fuzzy
-matching, unlike SP10); a name shared by several NZDPU companies is reported `ambiguous`.
+matching); a name shared by several NZDPU companies is reported `ambiguous`.
 
 Credentials: `NZDPU_TOKEN`, or `NZDPU_EMAIL` and `NZDPU_PASSWORD` (exchanged for a bearer token at `/token`). None of them,
 and no token, is ever written to disk or put in a message.
@@ -88,7 +88,7 @@ def match_nzdpu(uni: pd.DataFrame, companies: dict[str, dict[str, Any]]) -> pd.D
 def spend_share(method_list: Any, prim_pct: float | None) -> tuple[float | None, float | None, float | None]:
     """
     Share of a Scope 3 category's emissions calculated with the spend-based method: `(base, lower bound, upper bound)`.
-    Ported from SP10 script 08. With explicit method percentages: spend, plus half of hybrid (base), spend only (lower),
+    With explicit method percentages: spend, plus half of hybrid (base), spend only (lower),
     spend plus all hybrid (upper). Without them, from the method types named: spend only = 1; hybrid, or spend mixed with
     another method = the share not covered by primary data (base half of it); only other methods = 0; unknown = missing.
     """

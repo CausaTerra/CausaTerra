@@ -8,9 +8,9 @@ One public file, no key: `files.ember-energy.org/public-downloads/generation/out
 (about 16 MB). The file is downloaded again only when its ETag changes (a conditional request, so an unchanged file costs one
 small answer). The file is replaced on Ember's schedule, so the table reflects Ember's latest release at fetch time.
 
-All 200+ areas are kept. Which areas make up a study's jurisdictions (SP10 averaged France and Germany for the EU) is study
+All 200+ areas are kept. Which areas make up a study's jurisdictions (for example, France and Germany for the EU) is study
 configuration: see `causaterra.packs.carbon_accounting.grid_intensity.jurisdiction_grid_intensity`. Ember has no Hong Kong rows
-(checked 2026-12-16), so a mapping that names Hong Kong gets none, as in SP10.
+(checked 2026-12-16), so a mapping that names Hong Kong gets none.
 
 Ember announced a July 2026 change to its download format. The yearly file still has the layout this source reads; if a
 required column is missing the build stops with a clear message instead of guessing.

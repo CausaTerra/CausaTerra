@@ -27,7 +27,7 @@ def meth(kind, perc=None, k=1):
     return d
 
 
-# ----------------------------------------------------------------------------- spend share (ported from SP10)
+# ----------------------------------------------------------------------------- spend share
 @pytest.mark.parametrize(
     "methods,prim,expected",
     [
@@ -81,7 +81,7 @@ def test_match_lei_then_exact_name_never_substring():
     assert cw.loc["a", "match"] == "lei" and cw.loc["a", "nzdpu_company_id"] == 10
     assert cw.loc["b", "match"] == "name_exact" and cw.loc["b", "nzdpu_company_id"] == 11  # "Apple" == "Apple Inc." once legal forms are dropped
     assert cw.loc["c", "match"] == "ambiguous" and pd.isna(cw.loc["c", "nzdpu_company_id"])  # "Twin Co" and "Twin Co Ltd" normalise alike
-    assert cw.loc["d", "match"] == "unmatched"  # "App" is a substring of "Apple", which SP10 would have accepted
+    assert cw.loc["d", "match"] == "unmatched"  # "App" is a substring of "Apple", which substring matching would accept
     assert cw.loc["e", "match"] == "unmatched"
 
 

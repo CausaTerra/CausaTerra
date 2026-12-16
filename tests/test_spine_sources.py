@@ -442,7 +442,7 @@ def test_wikidata_http_error_is_reported_not_swallowed_and_resumes(tmp_path, mon
     monkeypatch.setattr(wh_http, "get_json", flaky)
     home = DataHome(tmp_path)
     status = ingest(home, ["wikidata_financials"], universe=WD_UNIVERSE)["wikidata_financials"]
-    assert status.startswith("unavailable") and "429" in status  # SP10 silently returned "no data" here
+    assert status.startswith("unavailable") and "429" in status  # reported, not silently returned as "no data"
     state["fail"] = False
     assert ingest(home, ["wikidata_financials"], universe=WD_UNIVERSE) == {"wikidata_financials": "ok"}
 

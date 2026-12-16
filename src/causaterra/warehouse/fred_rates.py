@@ -10,9 +10,8 @@ personal key (`FRED_API_KEY`, free from fred.stlouisfed.org), the notice "This p
 endorsed or certified by the Federal Reserve Bank of St. Louis." on any application built on it, no obscuring of notices,
 and no implied endorsement. Data are subject to revision; the series is quoted on an investment basis.
 
-SP10 script 12 took the `^TNX` index through yfinance and filled any year it could not fetch from a hard-coded table. This
-source has no fallback: a year with no observations is absent, and the current year is a partial average (`n_obs`,
-`last_obs_date` say how far it runs). DGS10 and `^TNX` are close but not identical, so results differ from SP10 by the rate.
+This source has no fallback: a year with no observations is absent, and the current year is a partial average (`n_obs`,
+`last_obs_date` say how far it runs).
 
 The key goes in the request URL, as the API requires; it is never written to disk or put in a message (errors name only
 the HTTP status). One request per run; any HTTP or network error stops the run with nothing partial saved.

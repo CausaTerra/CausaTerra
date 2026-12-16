@@ -188,7 +188,7 @@ def test_floor_area_text_rule_units_thresholds_and_later_matches():
     assert ex("Total gross leasable area of 1,234,567 sqm across the portfolio") == 1_234_567.0
     assert ex("floor area: 2.5 million m²") == 2_500_000.0
     assert ex("Floor area 1,000,000 sq ft") == pytest.approx(92_903.0)
-    assert ex("Europe retail: TIC &gt; 50 Mn or GLA &gt; 10,000 sqm") is None  # a size threshold, not an area (SP10's URW rows)
+    assert ex("Europe retail: TIC &gt; 50 Mn or GLA &gt; 10,000 sqm") is None  # a size threshold, not an area (as in a report footnote)
     assert ex("GLA over 10,000 sqm. Total GLA 800,000 sqm.") == 800_000.0  # the threshold is skipped, the later figure used
     assert ex("floor area 500 m2") is None  # below the plausibility floor
     assert ex("no area stated") is None

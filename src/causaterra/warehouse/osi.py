@@ -6,9 +6,9 @@ site states "Licensed under CC BY-SA 4.0" (read 2026-12-16). Share-alike: a depo
 the same licence. Each row keeps OSI's `source_emission_link`, the company document the value was taken from.
 
 Firms are linked by exact LEI where OSI's company list carries one, else by a unique exact normalised name (no substring
-or fuzzy matching, unlike SP10); a name shared by several OSI companies is reported `ambiguous`.
+or fuzzy matching); a name shared by several OSI companies is reported `ambiguous`.
 
-Credentials: `OSI_API_KEY`, a personal key (OSI's API page says to ask them for one). Unlike SP10 there is no fallback to
+Credentials: `OSI_API_KEY`, a personal key (OSI's API page says to ask them for one). There is no fallback to
 the shared `demo` key. The key goes in the request URL, as the API requires; it is never written to disk, logged or put
 in a message (errors name only the HTTP status).
 
@@ -18,9 +18,8 @@ downloaded again only with `refresh`, or when the list entry carries an `updated
 arrive. A rate limit (HTTP 429) or any other HTTP or network error stops the run at once with no retry, progress is kept,
 and the next run resumes.
 
-Values are kept as delivered. Deliberate differences from SP10 script 10: Scope 2 location-based takes `scope_2_location_based`
-and falls back to `scope_2` only when it is missing (SP10's `or` also replaced a reported 0), and no company is matched by
-substring.
+Values are kept as delivered. Scope 2 location-based takes `scope_2_location_based` and falls back to `scope_2` only when it
+is missing (a reported 0 is kept), and no company is matched by substring.
 """
 
 from __future__ import annotations
@@ -40,7 +39,7 @@ from causaterra.warehouse.sources import SourceUnavailable, register_source
 from causaterra.warehouse.spine import _RateLimited, _text, _universe_rows, clean_lei, normalize_name
 
 BASE = "https://api.opensustainabilityindex.org/v1"
-LIMIT = 1000  # the one list request, as in SP10 script 10
+LIMIT = 1000  # the one list request
 
 
 def _num(val: Any) -> float | None:

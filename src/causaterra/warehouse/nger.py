@@ -35,7 +35,7 @@ from causaterra.warehouse.sources import Source, SourceUnavailable, register_sou
 from causaterra.warehouse.spine import _RateLimited
 
 BASE = "https://cer.gov.au/document/greenhouse-and-energy-information-registered-corporation-"
-FIRST_FISCAL_YEAR = 2019  # 2018-19, as in SP10
+FIRST_FISCAL_YEAR = 2019  # the 2018-19 reporting year
 SUFFIXES = ("-0", "")
 COLUMNS = ["fiscal_year", "period", "organisation", "abn", "scope1_tco2e", "scope2_tco2e", "energy_gj", "notes"]
 

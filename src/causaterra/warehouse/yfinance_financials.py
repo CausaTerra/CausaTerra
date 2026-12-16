@@ -8,7 +8,7 @@ Terms: yfinance's own notice says Yahoo's API is for personal use and that Yahoo
 does not grant redistribution, so this source is `fetch_only`: it is built on the machine of whoever runs it and is left out of a
 public deposit (`--public-deposit` skips `fetch_only` sources). A study that publishes results from it should say so.
 
-The arithmetic is SP10 script 02's. Differences, all deliberate:
+How it fetches and stores:
 - One ticker at a time, one request group about every 1.5 seconds, no threads, no retries and no jitter loops. A rate-limit answer
   (HTTP 429, `YFRateLimitError`) stops the run; tickers already saved are kept and a re-run resumes with the rest.
 - Each ticker's statements and monthly prices are saved as received (`raw/yfinance_financials/<ticker>.json.gz`), so the table
@@ -59,7 +59,7 @@ def dict_to_frame(d: dict | None) -> pd.DataFrame | None:
 
 
 def _local(ts: Any) -> str:
-    """ISO text of the exchange-local wall time (Yahoo's price index carries a time zone; SP10 took years from the local date)."""
+    """ISO text of the exchange-local wall time (Yahoo's price index carries a time zone; years are taken from the local date)."""
     return pd.Timestamp(ts).replace(tzinfo=None).isoformat()
 
 
@@ -75,7 +75,7 @@ def dict_to_series(d: dict | None) -> pd.Series:
     return pd.Series([float("nan") if v is None else v for v in d["values"]], index=pd.DatetimeIndex([pd.Timestamp(i) for i in d["index"]]), dtype=float)
 
 
-# ----------------------------------------------------------------------------- SP10 script 02's arithmetic
+# ----------------------------------------------------------------------------- statement arithmetic
 def _col_val(df: pd.DataFrame | None, col: Any, keys: list[str]) -> float | None:
     if df is None or df.empty or col not in df.columns:
         return None

@@ -5,9 +5,9 @@ panel recipe reads: `nger_energy_mwh` (net energy consumed, GJ / 3.6, missing wh
 `nger_scope2_tco2e`.
 
 Matching is by ABN when the universe has an `abn` column, else by a unique exact normalised name; a name shared by several
-corporations, or by several firms, is not linked. SP10 also matched by substring (and took the first hit), which can attach a
-subsidiary's or a differently named company's figures to the wrong firm; that is not done here.
-When several corporations map to one firm and year, the first row is kept, as in SP10.
+corporations, or by several firms, is not linked. Substring matching is not used, because it can attach a
+subsidiary's or a differently named company's figures to the wrong firm.
+When several corporations map to one firm and year, the first row is kept.
 """
 
 from __future__ import annotations

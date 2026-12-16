@@ -3,10 +3,9 @@ causaterra.packs.carbon_accounting.floor_area
 REIT floor area (m2) read from report files a study has staged (PDF annual reports, ESEF packages), named `<ticker>_<year>.pdf`
 or `<ticker>_<year>.zip`. The output has the shape the panel recipe reads: `ticker, year, reit_floor_area_m2, source`.
 
-The text rule is SP10's: a phrase such as "gross leasable area", "floor area", "GLA" or "NLA", then a number and a unit (m2,
-sqm; sq ft is converted). Two changes, both from what SP10's own run showed: every match is tried, not only the first, and a
-number that is a size threshold ("GLA > 10,000 sqm", "over", "at least", "minimum", "below") is skipped. SP10's only two rows
-(URW 2024 and 2025, both exactly 10,000 m2) came from such a threshold in a footnote, not from a floor area.
+The text rule: a phrase such as "gross leasable area", "floor area", "GLA" or "NLA", then a number and a unit (m2,
+sqm; sq ft is converted). Every match is tried, not only the first, and a number that is a size threshold ("GLA > 10,000 sqm",
+"over", "at least", "minimum", "below") is skipped: such thresholds appear in footnotes and are not floor areas.
 
 This is a text heuristic: the first plausible figure near the phrase can still be a segment or a single-asset figure. Rows are
 therefore candidates; `source` names the file so each can be checked against the report. Nothing is filled in for a report

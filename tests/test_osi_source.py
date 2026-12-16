@@ -1,5 +1,5 @@
 """
-Step 5b: `osi_emissions`. Network mocked. Shapes follow SP10 script 10, which read the live Open Sustainability Index API
+Step 5b: `osi_emissions`. Network mocked. Shapes follow the live Open Sustainability Index API
 (`/v1/companies?limit=` -> `{"data": [...]}`, `/v1/companies/{slug}` -> `{"data": {"emissions": [...]}}`); not yet run live
 by CausaTerra, because no personal OSI key is available (see the development record).
 """
@@ -47,7 +47,7 @@ def test_parse_company_values_categories_and_fallbacks():
 
 def test_reported_zero_is_kept_and_scope2_falls_back_only_when_missing():
     panel, _ = parse_company(record(scope_2_location_based=0))
-    assert panel[0]["osi_scope2_lb"] == 0.0  # SP10's `or` would have replaced this 0 by scope_2
+    assert panel[0]["osi_scope2_lb"] == 0.0  # a reported 0 is not replaced by scope_2
     assert panel[1]["osi_scope1"] == 0.0 and panel[1]["osi_scope2_lb"] == 7.0 and panel[1]["osi_scope3"] is None
     assert parse_company({}) == ([], []) and parse_company({"data": {"emissions": None}}) == ([], [])
 

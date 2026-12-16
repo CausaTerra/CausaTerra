@@ -2,8 +2,8 @@
 causaterra.packs.carbon_accounting.grid_intensity
 Grid emission intensity by jurisdiction and year from the `ember_total_generation` table.
 
-A jurisdiction is one or more Ember areas (SP10: the EU as France and Germany). For each jurisdiction and year the result has
-`ember_tco2e_per_mwh`, the unweighted mean of the areas' intensities (as SP10 did), and `ember_generation_twh`, the sum of the
+A jurisdiction is one or more Ember areas (for example, the EU as France and Germany). For each jurisdiction and year the result has
+`ember_tco2e_per_mwh`, the unweighted mean of the areas' intensities and `ember_generation_twh`, the sum of the
 areas' generation. A jurisdiction or year with no rows is absent: nothing is filled in. The areas that make up a jurisdiction
 are study configuration, so they are a parameter.
 """

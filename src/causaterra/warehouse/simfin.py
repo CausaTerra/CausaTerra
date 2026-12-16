@@ -158,7 +158,7 @@ class SimFinStatements(_RateLimited):
     tier = "scoped"
     credentials = ("SIMFIN_API_KEY",)
     outputs = ("simfin_crosswalk.parquet", "simfin_facts.parquet")
-    min_interval = 0.55  # the pacing SP10 ran at without being refused; official limits are not published
+    min_interval = 0.55  # a pace not refused in live runs; official limits are not published
     max_retries: ClassVar[int] = 3  # on HTTP 429: wait Retry-After, or 3 s x attempt, capped
     retry_cap: ClassVar[float] = 60.0
     start: ClassVar[str] = "2009-01-01"

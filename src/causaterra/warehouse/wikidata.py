@@ -6,7 +6,7 @@ that Wikidata editors have recorded for a firm, found through the firm's LEI (P1
 
 This is a gap-filler, not a financial database: coverage is patchy and the figures are
 crowd-sourced. The source therefore keeps the *unit* of every value (Wikidata quantities carry
-a currency; the legacy SP10 script dropped it) and never guesses between conflicting values.
+a currency, which is kept) and never guesses between conflicting values.
 When a firm-year-metric has more than one distinct value in one currency, `value` is left
 blank and `n_values` says how many were found.
 

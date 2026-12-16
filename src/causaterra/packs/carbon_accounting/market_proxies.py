@@ -15,10 +15,8 @@ risk-free rate. General finance formulas only; which firms count as shocked, and
 * `*_t1` leads of `CoE_EP_proxy`, `tobins_q` (`TobinsQ_t1`), the volatility column (`EqVol_t1`), `Merton_DD`,
   `Spread_edf_bps` and `Disp_roa_vol`.
 
-Ported from SP10 script 12 with identical arithmetic (checked against its output, see the development record). The risk-free
-rate is an input: the `us_treasury_10y` source provides the FRED DGS10 yield, whereas SP10 used the `^TNX` index and a
-hard-coded fallback for missing years, so numbers differ from SP10 by the rate alone. Columns the panel lacks give missing
-values for the proxies that need them.
+The risk-free rate is an input; the `us_treasury_10y` source provides the FRED DGS10 yield. Columns the panel lacks give
+missing values for the proxies that need them.
 """
 
 from __future__ import annotations
