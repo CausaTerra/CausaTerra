@@ -44,7 +44,7 @@ Key decision: [ADR 0001](../../adr/0001-portable-paths-in-provenance.md).
 | 6 | M2 | `causaterra-verify --rerun`, shared tolerances, refusals | AC5, AC6, AC7, AC13 (re-run), AC15 | `core/rerun.py`, `cli.py`, `tests/test_golden.py` (imports tolerances, values unchanged) | `tests/test_rerun.py` | 3, 5 | [x] |
 | 7 | M3 | Data package descriptor; `frictionless` in the `dev` extra | AC8, AC9 | `core/datapackage.py`, `warehouse/extract.py`, `pyproject.toml` | `tests/test_datapackage.py` | 1, 4 | [x] |
 | 8 | M3 | `UnitError`, `convert_units`, `unit_cols`, output unit column | AC10, AC11 | `core/units.py`, `core/keys.py` | `tests/test_units.py` | - | [x] |
-| 9 | M3 | README (reproducibility, limits, new refusals), development record entry | all | `README.md`, `docs/DEVELOPMENT_RECORD.md` | Read-through against behaviour | 2 to 8 | [ ] |
+| 9 | M3 | README (reproducibility, limits, new refusals), development record entry | all | `README.md`, `docs/DEVELOPMENT_RECORD.md` | Read-through against behaviour | 2 to 8 | [x] |
 
 ## 5. Risk Register
 

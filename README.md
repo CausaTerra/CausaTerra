@@ -134,6 +134,7 @@ uv pip install -e D:\path\to\CausaTerra
 causaterra-extract --config study.yaml --public-deposit
 causaterra-run --config study.yaml
 causaterra-verify --manifest outputs\run_manifest.json
+causaterra-verify --manifest outputs\run_manifest.json --rerun   # also recompute the tables
 ```
 
 Paths in `study.yaml` are relative to the file's own folder. In Python:
@@ -275,8 +276,8 @@ Free data also has gaps (supplier-level CDP detail, thin emerging-market financi
 
 - Every run writes `run_manifest.json`: SHA-256 of inputs, config and outputs, seed, sample attrition, consumed data licences, the Zenodo deposit verdict, and the tables produced. `causaterra-verify` re-checks it.
 - The manifest also records the installed versions of CausaTerra's dependencies and, for `causaterra-run`, the options given.
-- The files written by a run or an extract hold no local paths: a path inside the study folder is relative, one inside the data home starts with `$CAUSATERRA_HOME/`, and any other is `<external>/<file name>`. A copied study folder verifies from anywhere. Panel values are written as they are.
-- `causaterra-verify` takes `--root` (study folder, when the output folder is far from it), `--home` (data home) and `--panel` (the panel file, accepted only if its hash matches). It never prints a computed hash and refuses network paths (on Windows, any path starting with `/` or `\`), dot files and output names that are not plain files. Adapter inputs are not recorded. For a manifest written by 0.1.0, recorded input paths are still followed as written, so it can report whether any non-dot file on your machine matches a hash its author chose.
+- The files written by a run or an extract hold no local paths: a path inside the study folder is relative, one inside the data home starts with `$CAUSATERRA_HOME/`, and any other is `<external>/<file name>`. A copied study folder verifies from anywhere. The home directory, the data home and the study folder are also replaced wherever else they appear in the saved JSON. An absolute path outside those three folders that you type into a label or a column name is kept, and panel and table values are written as they are.
+- `causaterra-verify` takes `--root` (study folder, when the output folder is far from it), `--home` (data home) and `--panel` (the panel file, accepted only if its hash matches). It never prints a computed hash. It refuses a manifest with a missing or unknown `schema_version`, network paths (on Windows, any path starting with `/` or `\`), dot files and output names that are not plain files; `--skip-inputs` checks only the outputs, for a study that ran from a network share. Adapter inputs are not recorded. For a manifest written by 0.1.0, recorded input paths are still followed as written, so it can report whether any non-dot file on your machine matches a hash its author chose.
 - `causaterra-verify --rerun` also recomputes the tables from the recorded spec and panel and compares them: text exactly, numbers within the golden-test tolerances. Different package versions are listed as warnings. It needs a 1.1 manifest and does not re-run studies that use adapters or a panel passed in memory; give `--panel` when the panel is outside the study folder and data home. A re-run executes a spec that may come from someone else, so a large `reps` can make it slow.
 - `replication_report.md` summarises the run in readable form.
 - CI runs offline with mocked HTTP, so it shows the code works against recorded response shapes, not that a provider behaves that way today. Manual live checks are logged with dates in [docs/DEVELOPMENT_RECORD.md](docs/DEVELOPMENT_RECORD.md).
