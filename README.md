@@ -147,7 +147,7 @@ result.export("outputs/")
 
 ### Any other study
 
-List the analyses directly; term names follow the columns you name. Explicit `analyses` run after a preset's tables, so the two combine.
+List the analyses directly; term names follow the columns you name. Explicit `analyses` run after a preset's tables, so the two combine. A `table` or `figure` setting is a file name in the output folder, not a path: `/`, `\`, `:` and a leading `.` are refused.
 
 ```yaml
 unit_col: service

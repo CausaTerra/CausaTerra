@@ -17,6 +17,8 @@ from typing import Any, Callable
 
 import pandas as pd
 
+from causaterra.core.portable import plain_name
+
 
 @dataclass
 class Table:
@@ -197,7 +199,7 @@ def required_columns(entries: list[dict[str, Any]]) -> list[str]:
 
 
 def write_table(table: Table, out_dir: Path) -> Path:
-    path = out_dir / f"{table.name}.csv"
+    path = out_dir / f"{plain_name(table.name)}.csv"
     table.frame.to_csv(path, index=table.index)
     return path
 

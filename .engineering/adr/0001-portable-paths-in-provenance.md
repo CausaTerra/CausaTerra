@@ -1,6 +1,6 @@
 # 1. Provenance files hold portable paths only
 
-Status: direction chosen by the maintainer (2026-12-16); revised after design reviews 1 and 2; third design review pending.
+Status: direction chosen by the maintainer (2026-12-16); revised after design reviews 1 to 3.
 
 ## Context
 
@@ -29,5 +29,5 @@ named by the verifier and accepted on a matching hash. No computed hash is print
 - An external input cannot be located from the manifest; `verify` says it was not checked unless the panel is named with
   `--panel`.
 - Saved formats change (`schema_version` `1.1`, `study_inputs` becomes a list); `1.0` manifests still resolve inputs the
-  old way, apart from network paths and dot files.
+  old way, apart from network paths (on Windows, any path starting with a separator) and dot files.
 - A new path field must be added to the list to be rewritten well; the sweep and a scan of all output files catch a miss.
