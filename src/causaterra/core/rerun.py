@@ -147,6 +147,8 @@ def rerun(
         return report()
 
     recorded = {str(t.get("name")): str(t.get("analysis")) for t in manifest.tables}
+    # The tolerance follows the analysis that ran now, not the label the sender wrote.
+    ran = {t["name"]: t["analysis"] for t in result.manifest.tables}
     for name in sorted(set(result.tables) - set(recorded)):
         check.errors.append(f"The re-run produced a table that was not recorded: {name}")
     for name, analysis in recorded.items():
@@ -159,6 +161,15 @@ def rerun(
         if not file.is_file():
             check.errors.append(f"Table {name}: no recorded CSV file to compare with.")
             continue
-        check.errors += compare_tables(name, analysis, _read(file), result.tables[name])
+        if analysis != ran[name]:
+            check.errors.append(f"Table {name}: recorded as {analysis!r}, recomputed by {ran[name]!r}.")
+        try:
+            saved = _read(file)
+        except (OSError, ValueError) as exc:
+            check.errors.append(f"Table {name}: the recorded CSV file cannot be read ({type(exc).__name__}).")
+            continue
+        check.errors += compare_tables(name, ran[name], saved, result.tables[name])
         compared += 1
+    if not compared and not check.errors:
+        check.errors.append("Not verified: the re-run produced no table to compare.")
     return report()

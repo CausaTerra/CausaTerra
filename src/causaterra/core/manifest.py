@@ -12,6 +12,7 @@ import functools
 import hashlib
 import importlib.metadata
 import json
+import os
 from pathlib import Path
 import platform
 import sys
@@ -104,6 +105,36 @@ def dependency_versions(package: str = "causaterra") -> dict[str, str]:
 def _this_environment() -> dict[str, str]:
     # Walking the metadata takes a while, and a process's installed packages do not change.
     return dependency_versions()
+
+
+# Fields that must be a list of objects, or an object, wherever a manifest states them.
+_RECORD_LISTS = ("input_files", "tables", "artifacts", "data_sources")
+_OBJECTS = ("packages", "environment", "attrition", "deposit_verdict", "spec")
+
+
+def _shape_problem(raw: Any) -> str | None:
+    """Why `raw`, parsed from a file, is not laid out as a manifest; None when it is."""
+    if not isinstance(raw, dict):
+        return "it is not a JSON object"
+    for key in _RECORD_LISTS:
+        value = raw.get(key, [])
+        if not isinstance(value, list) or not all(isinstance(item, dict) for item in value):
+            return f"{key} is not a list of objects"
+    for key in _OBJECTS:
+        if not isinstance(raw.get(key, {}), dict):
+            return f"{key} is not an object"
+    if not isinstance(raw.get("command", []), list):
+        return "command is not a list"
+    return None
+
+
+def _is_link(path: Path) -> bool:
+    """Whether `path` is a symlink or a junction, without following it."""
+    try:
+        os.readlink(path)
+    except (OSError, ValueError):
+        return False
+    return True
 
 
 @dataclass
@@ -268,7 +299,13 @@ class RunManifest:
         target = Path(path)
         if not target.exists():
             raise FileNotFoundError(f"Manifest file not found: {target}")
-        raw = json.loads(target.read_text(encoding="utf-8"))
+        try:
+            raw = json.loads(target.read_text(encoding="utf-8"))
+        except RecursionError:
+            raise ValueError(f"{target.name}: the JSON is nested too deeply.") from None
+        problem = _shape_problem(raw)
+        if problem:
+            raise ValueError(f"{target.name}: {problem}.")
         known = {k: v for k, v in raw.items() if k in cls.__dataclass_fields__}
         known.setdefault("schema_version", None)  # never assume one for a file that states none
         return cls(**known)
@@ -295,7 +332,17 @@ class RunManifest:
         is true when the manifest has an unknown schema or names something that may not be read.
         """
         mpath = Path(manifest_path)
-        manifest = cls.load(mpath)
+        try:
+            manifest = cls.load(mpath)
+        except ValueError as exc:  # not JSON, not UTF-8, or not laid out as a manifest
+            return {
+                "ok": False,
+                "refused": True,
+                "checked_files": 0,
+                "errors": [f"Refused the manifest: {exc}"],
+                "warnings": [],
+                "manifest_path": str(mpath),
+            }
         check = _Check(mpath.parent, manifest.schema_version)
 
         if manifest.schema_version not in READABLE_SCHEMAS:
@@ -310,6 +357,8 @@ class RunManifest:
                 check.inputs(manifest, panel)
             check.tables(manifest)
             check.artifacts(manifest)
+            if not manifest.tables and not manifest.artifacts:
+                check.errors.append("The manifest records no tables and no artifacts, so there is nothing to verify.")
             if manifest.spec.get("adapters"):
                 check.warnings.append("The study uses adapters; adapter inputs are not recorded or checked.")
 
@@ -344,12 +393,21 @@ class _Check:
         if root is not None:
             self.study_dir = Path(root).resolve()
         elif manifest.study_root is not None:
+            folder = None
             if allowed_study_root(manifest.study_root):
-                self.study_dir = (self.out_dir.resolve() / manifest.study_root).resolve()
+                folder = Path(os.path.normpath(self.out_dir.resolve() / manifest.study_root))
+            # Only a named last part can be a link: `resolve` has followed the rest. A run
+            # records a resolved folder, so it never records one.
+            if folder is None:
+                why = ""
+            elif manifest.study_root.split("/")[-1] not in (".", "..") and _is_link(folder):
+                why = " (it is a link)"
             else:
-                self.errors.append(
-                    f"Refused the recorded study_root {manifest.study_root!r}; name the study folder with --root."
-                )
+                self.study_dir = folder.resolve()
+                return
+            self.errors.append(
+                f"Refused the recorded study_root {manifest.study_root!r}{why}; name the study folder with --root."
+            )
 
     def _find(self, text: Any, label: str) -> tuple[Path | None, str | None]:
         """
@@ -407,17 +465,22 @@ class _Check:
     def config(self, manifest: RunManifest) -> None:
         text = manifest.config_path
         if not text:
+            if manifest.config_sha256:
+                self.warnings.append("Config not checked: a hash was recorded without a path.")
             return
         path, reason = self._find(text, "config path")
+        if path is not None and not manifest.config_sha256:
+            self.warnings.append(f"Config not checked: {text} (no hash was recorded).")
+            return
         if reason:
             self.warnings.append(f"Config not checked: {text} ({reason}).")
         if path is None:
             return
-        if not path.exists():
+        if not path.is_file():  # never open a device
             self.warnings.append(f"Config path not found on disk: {Path(text)}")
             return
         actual = self._digest(path, f"config {text}")
-        if actual and manifest.config_sha256 and actual != manifest.config_sha256:
+        if actual and actual != manifest.config_sha256:
             self.errors.append(f"Config hash mismatch for {Path(text)}: the file differs from the recorded one.")
 
     def inputs(self, manifest: RunManifest, panel: str | Path | None) -> None:
@@ -438,14 +501,18 @@ class _Check:
 
         for record in records:
             text = record.get("path", "")
-            if not text or text == IN_MEMORY:
+            if text == IN_MEMORY:
+                self.warnings.append("Input not checked: the panel was passed in memory.")
+                continue
+            if not text:
+                self.warnings.append("Input not checked: no path was recorded.")
                 continue
             path, reason = self._find(text, "input path")
             if reason:
                 self.warnings.append(f"Input not checked: {text} ({reason}).")
             if path is None:
                 continue
-            if not path.exists():
+            if not path.is_file():  # never open a device
                 self.errors.append(f"Recorded input file missing: {Path(text)}")
                 continue
             actual = self._digest(path, f"input {text}")
@@ -480,7 +547,7 @@ class _Check:
             path = self._output(record.get("name"), ".csv")
             if path is None:
                 continue
-            if not path.exists():
+            if not path.is_file():
                 self.errors.append(f"Missing recorded table: {path.name}")
             elif path.stat().st_size == 0:
                 self.errors.append(f"Empty recorded table: {path.name}")
@@ -494,7 +561,7 @@ class _Check:
             path = self._output(record.get("name"))
             if path is None:
                 continue
-            if not path.exists():
+            if not path.is_file():  # never open a device
                 self.errors.append(f"Recorded artifact missing: {record['name']}")
                 continue
             actual = self._digest(path, f"artifact {record['name']}")

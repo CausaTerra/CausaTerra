@@ -173,3 +173,13 @@ def test_no_descriptor_without_a_public_deposit(tmp_path):
         {"universe": "universe.csv", "ex_ante_base_years": [2018], "out": "panel.csv"}, study_dir=study, home=home
     )
     assert not list(study.glob("*datapackage*"))
+
+
+@pytest.mark.parametrize("suffix", ["csv", "parquet"])
+def test_a_timedelta_column_validates(tmp_path, suffix):
+    frame = pd.DataFrame(
+        {"ticker": ["A", "B"], "year": [2019, 2019], "lag": pd.to_timedelta(["1 day", "2 days 03:00:00"])}
+    )
+    path, _ = _describe(tmp_path, frame, suffix)
+    assert _errors(path) == []
+    assert _schema(path)[0]["lag"] == ("duration" if suffix == "parquet" else "string")

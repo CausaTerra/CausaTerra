@@ -91,6 +91,9 @@ def data_package(
         identifier = column == unit_col or column in STRING_IDENTIFIER_COLUMNS
         # CSV holds text, so any identifier can be declared one; Parquet keeps the stored type.
         kind = "string" if identifier and not parquet else _field_type(frame[column])
+        # Parquet keeps a time span; CSV writes it as text such as "1 days".
+        if parquet and pd.api.types.is_timedelta64_dtype(frame[column]):
+            kind = "duration"
         entry: dict[str, Any] = {"name": str(column), "type": kind}
         if reason is None and column in keys:
             entry["constraints"] = {"required": True}
