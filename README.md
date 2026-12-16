@@ -261,6 +261,8 @@ CausaTerra shares **code, not data**. Each user fetches into their own data home
 | `fetch_only` | Free to fetch, but terms do not allow redistribution (e.g. NZDPU, `yfinance`, Korea's Open DART) | Redacted; rebuild command shipped |
 | `proprietary` | Paid or licensed overlay supplied by the user | Never included |
 
+A public deposit also gets `<stem>_public.datapackage.json`, a [Frictionless data package](https://datapackage.org) description of the public panel: column types, sources and, when the firm and year columns identify each row, a primary key. It declares no licence for the package as a whole.
+
 Two things to know before publishing anything built on third-party aggregators:
 
 - **An open label is not always the original publisher's licence.** `wikirate_answers` carries a per-row `license_confidence` (`sourced`, `label_trusted`, `unverified`, `upstream_restricted`); filter with `open_wikirate_answers` before a deposit.
