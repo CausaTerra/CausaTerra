@@ -18,6 +18,8 @@ import numpy as np
 import pandas as pd
 from scipy import optimize, stats
 
+from causaterra.core.portable import plain_name
+
 def webb_six_point_weights(rng: np.random.Generator, n_clusters: int) -> np.ndarray:
     """Webb (2023) 6-point wild cluster bootstrap weights for modest cluster counts."""
     support = np.array([-np.sqrt(1.5), -1.0, -np.sqrt(0.5), np.sqrt(0.5), 1.0, np.sqrt(1.5)])
@@ -694,6 +696,7 @@ def plot_event_study(
     Plot dynamic event-study coefficients with 90% and 95% confidence intervals
     and the joint pre-trend F-test p-value, saving PDF and PNG outputs.
     """
+    filename_stem = plain_name(filename_stem)
     try:
         import matplotlib
 

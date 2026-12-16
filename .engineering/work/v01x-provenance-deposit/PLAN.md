@@ -36,8 +36,8 @@ Key decision: [ADR 0001](../../adr/0001-portable-paths-in-provenance.md).
 
 | Slice | Milestone | Delivers | ACs | Files or modules | Test that proves it | Depends on | Status |
 |---|---|---|---|---|---|---|---|
-| 1 | M1 | Spike: `frictionless` installs on both Python versions, checks a primary key, reads a Parquet resource; record the version | AC8 risk | none kept | Spike output in the work folder | - | [ ] |
-| 2 | M1 | `plain_name` at the table and figure writers | AC13 (run) | `core/portable.py`, `analyses/base.py`, `econometrics.py` | Hostile-name test with sentinel files | - | [ ] |
+| 1 | M1 | Spike: `frictionless` installs on both Python versions, checks a primary key, reads a Parquet resource; record the version | AC8 risk | none kept | [Spike](spike-frictionless.md) | - | [x] |
+| 2 | M1 | `plain_name` at the table and figure writers | AC13 (run) | `core/portable.py`, `analyses/base.py`, `econometrics.py` | Hostile-name test with sentinel files | - | [x] |
 | 3 | M1 | Path fields and sweep; `core/home.py`; manifest `1.1`; `verify` with `--root`, `--home`, `--panel` and refusals; dot files not recorded; `0.1.0` fixture | AC2, AC3, AC12, AC14, AC17, AC18 | `core/portable.py`, `core/home.py`, `warehouse/home.py`, `core/manifest.py`, `core/study.py`, `cli.py` | `tests/test_portable.py`, hostile manifests | 2 | [ ] |
 | 4 | M1 | Provenance and public-deposit manifest portable; `study_inputs` list; leak scan | AC1, AC16 | `warehouse/extract.py`, `reporting/bundle.py` | Leak scan over an extract plus run, with planted leaks | 3 | [ ] |
 | 5 | M1 | `command` and `environment` | AC4 | `core/manifest.py`, `cli.py` | Manifest field tests | 3 | [ ] |
@@ -62,7 +62,7 @@ Key decision: [ADR 0001](../../adr/0001-portable-paths-in-provenance.md).
 |---|---|
 | Design review 1 (Revise), 2026-12-16 | [reviews/design1.md](reviews/design1.md) |
 | Design review 2 (Revise), 2026-12-16 | [reviews/design2.md](reviews/design2.md) |
-| Design review 3, before slice 1 | `architecture-review-board design v01x-provenance-deposit`, fresh session |
+| Design review 3 (Revise), 2026-12-16; its two text changes applied, no fourth round (maintainer) | [reviews/design3.md](reviews/design3.md) |
 | Unit guard scope; no foreign keys | Maintainer, decided 2026-12-16 |
 | Code review and `red-team` on a hostile manifest and spec, after slice 9 | Fresh session |
 | Release | Maintainer |
@@ -78,4 +78,4 @@ No service. Merge and release `0.1.1` only when the maintainer asks, from a gree
 
 ## 9. Open Questions and Assumptions
 
-See SPEC.md. Four maintainer decisions were made on 2026-12-16; three assumptions stand.
+See SPEC.md. Four maintainer decisions were made on 2026-12-16; two assumptions stand.

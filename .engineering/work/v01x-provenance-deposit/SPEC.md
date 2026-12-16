@@ -4,8 +4,8 @@ Tier: **T2**. It changes a saved file format and a command-line contract (`run_m
 `causaterra-verify`), decides what personal information goes into files that users publish, reads files other people
 wrote, and can stop an aggregation or an export that runs today.
 
-Revised after [design review 1](reviews/design1.md) (`D1` to `D10` below) and [design review 2](reviews/design2.md) (`D2`
-again, and `D11` to `D15`).
+Revised after [design review 1](reviews/design1.md) (`D1` to `D10` below), [design review 2](reviews/design2.md) (`D2`
+again, and `D11` to `D15`) and [design review 3](reviews/design3.md) (`D2` again, and `D16`).
 
 ## Problem and Outcome
 
@@ -55,8 +55,8 @@ Not in scope, each a separate work item:
 - **R4** A public deposit includes a Frictionless data package descriptor.
 - **R5** An aggregation over mixed units raises, where units are declared, for values, weights, numerators and
   denominators.
-- **R6** Manifests written by `0.1.0` still load and verify, except that inputs recorded as network paths are refused.
-  Reported numbers do not change.
+- **R6** Manifests written by `0.1.0` still load and verify, except that inputs recorded as network paths (on Windows, any
+  path that starts with a separator) are refused. Reported numbers do not change.
 - **R7** No spec or manifest can make CausaTerra write outside the folder it was given for output (a temporary folder
   during `--rerun`), and verifying someone else's manifest does not reveal file contents or hashes.
 
@@ -104,9 +104,10 @@ Not in scope, each a separate work item:
 - **AC14** (R7) Given a hostile manifest, when verified or re-run, then it fails and no computed hash appears in any
   output. Cases for schema `1.1`: a `study_root` that climbs too far; an input path that leaves the study folder and data
   home (by `..` or a link) or is absolute; a table or artifact name that is not a single file name, or a link that leaves
-  the manifest's folder; `.env` or another dot file. For schema `1.0`: `.env` or another dot file as config or input, and a
-  wrong expected hash for an ordinary file. For any schema: a missing or unknown `schema_version`, and a network path,
-  refused before any filesystem call.
+  the manifest's folder; `.env` or another dot file; a `study_root` whose name starts with `.`. For schema `1.0`: `.env`
+  or another dot file as config or input, and a wrong expected hash for an ordinary file. For any schema: a missing or
+  unknown `schema_version`, and a network path, refused before any filesystem call, including on Windows the `\??\UNC\`
+  form with either separator.
 - **AC15** (R3) Given a manifest that lists adapters, records an in-memory panel, has a schema other than `1.1`, or whose
   panel cannot be located and no `--panel` is given, when `--rerun` runs, then it exits non-zero before running anything
   and says which of these it is.
@@ -155,7 +156,8 @@ is a drive or filesystem root is not searched for. This covers fields added late
 its value as two items.
 
 `study_root` records the study folder relative to the manifest's folder, only in these forms: `.`, `..`, `../..`, or up
-to two `..` followed by one name, or one name. Anything else is `null`.
+to two `..` followed by one name, or one name. Anything else is `null`. A name that starts with `.` is also treated as
+`null` when the manifest is read, so a manifest cannot make a dot folder the study folder (`D16`); `--root` still can.
 
 ### Verify and re-run (D2, D5, D9, D11, D12)
 
@@ -164,8 +166,10 @@ to two `..` followed by one name, or one name. Anything else is `null`.
 - `schema_version` is read from the file itself, not from a dataclass default. Anything but `1.0` or `1.1`, or none, fails
   `verify` and `--rerun`.
 - No message prints a computed hash; it says the file differs.
-- Every recorded path and name is checked by its text before any filesystem call. A network or device path (one starting
-  with two separators, of either kind) is refused, because on Windows even testing it contacts the server.
+- Every recorded path and name is checked by its text before any filesystem call. A network or device path is refused,
+  because on Windows even testing it contacts the server. On Windows that is any recorded path starting with a separator,
+  of either kind: UNC, `\\?\`, `\??\` (which starts with only one) and rooted paths with no drive letter (`D2`).
+  Elsewhere it is a path starting with two separators.
 
 **Tables and artifacts** are read from the manifest's own folder, wherever that is. Each name must be a single file name
 (no separator or `:`, not `.` or `..`), and a link that leaves the folder is refused. `.env` is refused in both schemas,
@@ -177,13 +181,17 @@ folder is `--root`, else the recorded `study_root` if it has an allowed form, el
 checked"). The data home is `--home`, else the verifier's own. A file is read only if its resolved path, links followed,
 is inside one of those two folders and no part below that folder starts with `.`.
 
-**Config and inputs, schema `1.0`.** The old resolution is kept, absolute paths included, so `0.1.0` manifests verify as
-before. The two changes are the network-path refusal and the refusal of a file whose resolved name starts with `.`.
+**Config and inputs, schema `1.0`.** The old resolution is kept, absolute paths (on Windows, those with a drive letter)
+included, so `0.1.0` manifests verify as before. The two changes are the network-path refusal above and the refusal of a
+file whose resolved name starts with `.`.
 `--skip-inputs` still checks the outputs of a study that ran from a network share.
 
 **`--panel FILE`** names the panel when the recorded location cannot be used (outside the study folder and data home,
 moved, or no study folder). It is used in place of `input_files[0]` and accepted only when its SHA-256 equals the recorded
 one. The verifier chose the file, so the root rules do not apply to it.
+
+A recorded input that lies inside a known folder but is missing is an error, as it is today; "not checked" is only for an
+input that cannot be located.
 
 A manifest with adapters gets a `verify` warning: adapter inputs are not recorded.
 
@@ -208,6 +216,9 @@ whatever table name), and the same list of noise-derived columns, moved into the
 - Written only with a public deposit, as `<stem>_public.datapackage.json` beside the public panel, so a second extract
   with another output name does not overwrite it.
 - Primary key: unit and time columns, only when both are kept, non-empty and unique; otherwise none, with a printed reason.
+  Each key field also has `constraints: {required: true}`, without which a missing key passes validation.
+- A timezone-naive datetime column whose values are all midnight is typed `date`, because CSV writes it that way; any
+  other datetime column is `datetime`.
 - `sources`: one entry per consumed source with its attribution line. No package-wide `licenses` entry, because columns
   carry different licences.
 - The descriptor gives the panel's own format (CSV or Parquet).
@@ -283,7 +294,8 @@ Path decision: `.engineering/adr/0001-portable-paths-in-provenance.md`.
 
 Ship as `0.1.1` when the maintainer asks. No data migration: old manifests are read, never rewritten. Release notes state
 what is newly refused (a `table` or `figure` name with a path in it; mixed units where `<column>_unit` columns exist; a
-manifest with a network path, a dot file or no known `schema_version`) and that `verify` no longer prints computed hashes.
+manifest with a network path, on Windows a path with no drive letter that starts with a separator, a dot file or no known
+`schema_version`) and that `verify` no longer prints computed hashes.
 Rollback is a revert; manifests written as `1.1` still load in `0.1.0` (unknown keys are ignored, `core/manifest.py:149`),
 but `0.1.0` cannot resolve their relative paths from another directory.
 
@@ -299,6 +311,5 @@ but `0.1.0` cannot resolve their relative paths from another directory.
 - `[ASSUMPTION]` `--rerun` refusing adapter studies is acceptable for `0.1.1` (recommended to the maintainer, who asked to
   proceed).
 - `[ASSUMPTION]` "Joint outcomes raise on mismatched units" waits for `joint_tradeoff` in `v0.2.0`; no joint test exists.
-- `[ASSUMPTION]` Data Package version 2, its primary key and Parquet resources are validated by the `frictionless`
-  library. The library documentation consulted shows package validation but not these points. Checked in slice 1 before
-  any code depends on it.
+- Checked in slice 1 ([spike](spike-frictionless.md)): `frictionless` 5.21.0 validates a primary key, CSV and Parquet
+  resources, and accepts a version 2 descriptor. Whether it applies the whole version 2 profile was not checked.
