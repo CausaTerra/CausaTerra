@@ -20,18 +20,15 @@ sys.path.insert(0, str(GOLDEN_DIR))
 
 from generate_golden import CASES, out_dir, run_reference  # noqa: E402
 
-RTOL = 1e-9
-# Values that are numerically zero (e.g. IV first-stage residual moments) differ
-# by ~1e-12 across BLAS/LAPACK builds, so the absolute floor is 1e-10.
-ATOL = 1e-10
-# Iterative estimators (Heckman MLE) converge only to the optimiser's own
-# tolerance, so they cannot reproduce to 1e-9 across scipy/numpy builds.
-ITERATIVE_TABLES = {"heckman"}
-ITERATIVE_RTOL = 1e-5  # matches scipy BFGS default gtol=1e-5 in the probit stage
-# t = coef/se (and p_asym derived from it) for a numerically-zero coefficient (se floored at 1e-8) is pure
-# noise whose sign flips between BLAS builds; allow an absolute slack there.
-T_STAT_ATOL = 1e-3
-NOISE_DERIVED_COLS = {"t_stat", "p_asym"}  # p_asym ~ 1 whenever t ~ 0
+# Tolerances are shared with `causaterra-verify --rerun`.
+from causaterra.core.rerun import (  # noqa: E402
+    ATOL,
+    ITERATIVE_ANALYSES,
+    ITERATIVE_RTOL,
+    NOISE_DERIVED_COLS,
+    RTOL,
+    T_STAT_ATOL,
+)
 
 PARAMS = [(case, p) for case in CASES for p in sorted(out_dir(case).glob("*.csv"))]
 
@@ -66,7 +63,7 @@ def test_table_matches_golden(case, golden_path, current_tables):
         if pd.api.types.is_numeric_dtype(e) and pd.api.types.is_numeric_dtype(a):
             np.testing.assert_allclose(
                 a.to_numpy(dtype=float), e.to_numpy(dtype=float),
-                rtol=ITERATIVE_RTOL if name in ITERATIVE_TABLES else RTOL,
+                rtol=ITERATIVE_RTOL if name in ITERATIVE_ANALYSES else RTOL,
                 atol=T_STAT_ATOL if col in NOISE_DERIVED_COLS else ATOL, equal_nan=True,
                 err_msg=f"{case}/{name}.{col} drifted from the reference",
             )

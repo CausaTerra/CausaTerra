@@ -3,7 +3,7 @@ causaterra.cli
 Command-line entry points.
 
     causaterra-run --config study.yaml [--panel panel.csv] [--out-dir outputs] [--reps 999]
-    causaterra-verify --manifest outputs/run_manifest.json [--root DIR] [--home DIR] [--panel FILE]
+    causaterra-verify --manifest outputs/run_manifest.json [--root DIR] [--home DIR] [--panel FILE] [--rerun]
     causaterra-ingest [--home DIR] [--sources a,b] [--refresh] [--offline] [--list]
     causaterra-extract --config study.yaml [--home DIR]
 """
@@ -14,6 +14,7 @@ import argparse
 from pathlib import Path
 
 from causaterra.core.manifest import RunManifest
+from causaterra.core.rerun import rerun
 from causaterra.core.spec import StudySpec
 from causaterra.core.study import Study
 
@@ -89,12 +90,22 @@ def verify_manifest_cli(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=None, help="Study folder that recorded paths are read from.")
     parser.add_argument("--home", type=Path, default=None, help="Data home that $CAUSATERRA_HOME paths are read from.")
     parser.add_argument("--panel", type=Path, default=None, help="The panel file, accepted only if its hash matches.")
+    parser.add_argument("--rerun", action="store_true", help="Recompute the tables from the recorded spec and panel.")
     args = parser.parse_args(argv)
 
     report = RunManifest.verify(
         args.manifest, check_inputs=not args.skip_inputs, root=args.root, home=args.home, panel=args.panel
     )
     print(f"[Verify] Checked {report['checked_files']} file(s) from {report['manifest_path']}")
+    if args.rerun:
+        if report["refused"]:
+            report["errors"].append("Not re-run: the manifest was refused above.")
+        else:
+            again = rerun(args.manifest, root=args.root, home=args.home, panel=args.panel)
+            print(f"[Verify] Re-run compared {again['tables_compared']} table(s).")
+            report["errors"] += [e for e in again["errors"] if e not in report["errors"]]
+            report["warnings"] += again["warnings"]
+        report["ok"] = not report["errors"]
     for warn in report["warnings"]:
         print(f"  [WARN] {warn}")
     for err in report["errors"]:

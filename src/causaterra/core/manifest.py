@@ -291,7 +291,8 @@ class RunManifest:
 
         `root` is the study folder and `home` the data home that recorded paths are read
         from; `panel` names the panel file, accepted only if its hash is the recorded one.
-        No computed hash is reported and no network path is followed.
+        No computed hash is reported and no network path is followed. `refused` in the result
+        is true when the manifest has an unknown schema or names something that may not be read.
         """
         mpath = Path(manifest_path)
         manifest = cls.load(mpath)
@@ -314,6 +315,8 @@ class RunManifest:
 
         return {
             "ok": len(check.errors) == 0,
+            "refused": manifest.schema_version not in READABLE_SCHEMAS
+            or any(e.startswith("Refused") for e in check.errors),
             "checked_files": check.checked,
             "errors": check.errors,
             "warnings": check.warnings,
