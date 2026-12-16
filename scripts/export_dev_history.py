@@ -20,7 +20,8 @@ Columns
   deletions
   subject, message                 the commit message as written
 
-Usage (from the repo root, `gh` authenticated):  python scripts/export_dev_history.py [--repo OWNER/NAME]
+Usage (from the repo root; uses `gh` when authenticated, else the public GitHub REST API):
+    python scripts/export_dev_history.py [--repo OWNER/NAME]
 """
 
 from __future__ import annotations
@@ -31,6 +32,8 @@ import json
 import re
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -59,9 +62,30 @@ def repo_slug() -> str:
     return m.group(1)
 
 
+def _http_api(path: str) -> list:
+    """Fetch all pages of a public GitHub REST API endpoint using Link pagination."""
+    url: str | None = f"https://api.github.com/{path.lstrip('/')}"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "causaterra-export-dev-history",
+    }
+    pages: list = []
+    while url:
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            pages.append(json.loads(resp.read().decode("utf-8")))
+            link = resp.headers.get("Link", "")
+        nxt = re.search(r'<([^>]+)>;\s*rel="next"', link)
+        url = nxt.group(1) if nxt else None
+    return pages
+
+
 def gh_api(path: str) -> list:
     """All pages of a GitHub API list endpoint; list-valued pages are flattened, object pages kept whole."""
-    pages = json.loads(run("gh", "api", "--paginate", "--slurp", path))
+    try:
+        pages = json.loads(run("gh", "api", "--paginate", "--slurp", path))
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        pages = _http_api(path)
     if pages and isinstance(pages[0], list):
         return [item for page in pages for item in page]
     return pages
@@ -131,7 +155,7 @@ def main() -> None:
         for ev in gh_api(f"repos/{repo}/events?per_page=100"):
             if ev.get("type") == "PushEvent":
                 pushes.setdefault(ev["payload"].get("head", ""), utc(ev["created_at"]))
-    except subprocess.CalledProcessError:
+    except (subprocess.CalledProcessError, urllib.error.URLError, OSError):
         pass  # the events feed is short-lived and optional
 
     stats = shortstats()

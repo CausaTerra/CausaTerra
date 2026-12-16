@@ -88,7 +88,7 @@ home universe file, and declares beautifulsoup4 and lxml.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 caa346deaaa3c2b69f3dc2b2ca065fa9456480fd,b11afbc3e8a4b4e16b1df2a34b5e4564a738f777,2026-12-15T09:36:45Z,2026-12-15T09:36:45Z,2026-12-15T09:36:53Z,,0.00,1,failure,failure,49509546399,,,5,99,9,"Add repository metadata, README warehouse docs, Zenodo config, and CI","Add repository metadata, README warehouse docs, Zenodo config, and CI"
 3dc2cdd8830081d69ce3f853011be560396cde81,caa346deaaa3c2b69f3dc2b2ca065fa9456480fd,2026-12-15T10:05:10Z,2026-12-15T10:05:10Z,2026-12-15T10:30:16Z,,0.42,1,failure,failure,49519192776,,,37,3038,362,"Complete Step 5 (v0.1.0): Parquet entity spine, keys.py, licence verdicts, and StudySpec v2","Complete Step 5 (v0.1.0): Parquet entity spine, keys.py, licence verdicts, and StudySpec v2"
-2a7f6f481664e3e7f7c61004329e035593abcd0d,3dc2cdd8830081d69ce3f853011be560396cde81,2026-12-15T12:00:21Z,2026-12-15T12:00:21Z,2026-12-15T12:03:32Z,,0.05,1,failure,failure,49535598316,,,2,26,5,Fix pyproject dependencies table; reframe README as multi-scale warehouse,"Fix pyproject dependencies table; reframe README as multi-scale warehouse
+2a7f6f481664e3e7f7c61004329e035593abcd0d,3dc2cdd8830081d69ce3f853011be560396cde81,2026-12-15T12:00:21Z,2026-12-15T12:00:21Z,2026-12-15T12:03:32Z,2026-12-15T12:03:31Z,0.05,1,failure,failure,49535598316,,,2,26,5,Fix pyproject dependencies table; reframe README as multi-scale warehouse,"Fix pyproject dependencies table; reframe README as multi-scale warehouse
 
 pyproject.toml: dependencies was nested under [project.urls], which broke
 the hatchling build and CI install. Move [project.urls] below dependencies.
@@ -120,7 +120,7 @@ Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 c9a7f77c523d6bb78fd52a85c48a7c9545cd2fe6,b9d37935a5c856d295c6630f412490c879a0c690,2026-12-15T12:21:03Z,2026-12-15T12:21:03Z,2026-12-15T12:21:07Z,,0.00,1,success,success,49538698102,v0.1.0,2026-12-15T12:25:04Z,1,1,1,Golden test: Heckman rtol 1e-5 to match probit BFGS gtol,"Golden test: Heckman rtol 1e-5 to match probit BFGS gtol
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
-7dde1a9be16eaccf0e9c8c08d663e954316bc481,c9a7f77c523d6bb78fd52a85c48a7c9545cd2fe6,2026-12-15T12:25:54Z,2026-12-15T12:25:54Z,2026-12-15T12:25:58Z,,0.00,1,success,success,49539574398,,,2,11,0,Add Zenodo concept and v0.1.0 DOIs to README and CITATION.cff,"Add Zenodo concept and v0.1.0 DOIs to README and CITATION.cff
+7dde1a9be16eaccf0e9c8c08d663e954316bc481,c9a7f77c523d6bb78fd52a85c48a7c9545cd2fe6,2026-12-15T12:25:54Z,2026-12-15T12:25:54Z,2026-12-15T12:25:58Z,2026-12-15T12:25:57Z,0.00,1,success,success,49539574398,,,2,11,0,Add Zenodo concept and v0.1.0 DOIs to README and CITATION.cff,"Add Zenodo concept and v0.1.0 DOIs to README and CITATION.cff
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 bf6918264b1da90bcd6426cf390d683b11dabfd4,7dde1a9be16eaccf0e9c8c08d663e954316bc481,2026-12-15T12:30:22Z,2026-12-15T12:30:22Z,2026-12-15T12:30:26Z,,0.00,1,success,success,49540369246,,,1,8,0,Add GitHub repository to .zenodo.json related_identifiers,"Add GitHub repository to .zenodo.json related_identifiers
@@ -141,3 +141,786 @@ read the target universe or the existing firm spine.
 - http.post_json helper; 16 offline tests (HTTP mocked); live-checked.
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+4906fa37f45de03b0444bc9e8b673be73686b3d0,bc9b0e8fbc365a5d852573fbeca6ff0f003f0040,2026-12-15T12:58:42Z,2026-12-15T12:58:42Z,2026-12-15T12:58:46Z,,0.00,1,success,success,49545521456,,,3,375,0,Add development record: generated commit/CI history and conventions,"Add development record: generated commit/CI history and conventions
+
+Adds scripts/export_dev_history.py, which builds docs/DEVELOPMENT_HISTORY.csv
+from git and the GitHub API (author date, first CI run time, capture lag, CI
+conclusions per sha, tags, release time, diffstat, message), and
+docs/DEVELOPMENT_RECORD.md (conventions, field meanings, known limits, and
+annotations for Step 5 / v0.1.0).
+
+Verified 2026-12-15: the script ran against this repository and wrote 14
+commit rows; 6 have a failing latest CI conclusion (caa346d..b9d3793) and
+c9a7f77 is the first green commit, matching the CI history. The script is
+not covered by the automated tests. No reported numbers change.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+1d7bf828cec06ddcb3317d8e76b08e168b2f45de,4906fa37f45de03b0444bc9e8b673be73686b3d0,2026-12-15T13:12:05Z,2026-12-15T13:12:05Z,2026-12-15T13:12:09Z,,0.00,1,success,success,49548059004,,,3,378,0,"Step 5b batch 2: wikidata_financials source (SP10 script 18), partly live-verified","Step 5b batch 2: wikidata_financials source (SP10 script 18), partly live-verified
+
+Ports SP10's Wikidata financials backfill as a registered, resumable,
+offline-buildable tier=scoped source (CC0). Looks firms up by LEI (P1278) or
+ISIN (P946); reads total assets (P2403), revenue (P2139), net income (P2295).
+
+Behaviour differs from SP10 and can change downstream numbers if compared
+side by side:
+- keeps each value's currency (ISO code via P498) and unit QID; SP10 dropped
+  the unit, so mixed currencies were possible;
+- a firm-year-metric with more than one distinct value in a currency gets a
+  blank value and n_values > 1; SP10 kept the first;
+- HTTP errors are reported (SourceUnavailable) and resume from cache; SP10
+  returned an empty result silently;
+- honours Retry-After on 429/503/504 and gives up at once when the wait
+  exceeds 60s;
+- output is a long table, SP10's was wide.
+
+Verified 2026-12-15: 135 tests pass locally (24 in tests/test_spine_sources.py,
+Wikidata calls mocked). NOT fully verified live: the SPARQL query shape was run
+once against query.wikidata.org and returned correct values for two LEIs
+(Apple, Vodafone; total assets, with currency); the full source run was not
+completed because Wikidata answered HTTP 429 with Retry-After 1000s on three
+later attempts, after earlier probes from this machine. CI result for this
+commit is not known at the time of writing.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+7f576a3ac0a9fd112c3006c3f2e7e00008103518,1d7bf828cec06ddcb3317d8e76b08e168b2f45de,2026-12-15T13:37:54Z,2026-12-15T13:37:54Z,2026-12-15T13:37:58Z,,0.00,1,success,success,49553033737,,,4,543,1,Step 5b batch 3: sec_edgar_facts source (SP10 script 11); not yet run live,"Step 5b batch 3: sec_edgar_facts source (SP10 script 11); not yet run live
+
+Ports SP10's EDGAR companyfacts backfill as a registered, resumable,
+offline-buildable tier=scoped source (US public domain). Adds http.get_bytes
+so raw provider bytes are stored and hashed as received.
+
+Behaviour differs from SP10 and changes numbers if compared side by side:
+- keeps value_first (earliest filing) and value_latest (latest filing) with
+  filing dates and n_values, so restatements and 10-K/A are visible and
+  point-in-time use is possible; SP10 kept the first entry it met;
+- flow facts must span 350-380 days (SP10 did not check period length);
+- the best available tag is chosen per period, so a tag change does not drop
+  years (SP10 stopped at the first tag with any data);
+- per-share and share-count units are excluded; currency unit is kept;
+- CIK link order is universe cik, exact ticker, unique exact normalised name,
+  with the match type stored (SP10 used a name key only);
+- SP10's derived ratios (ROA, leverage, intensities) are not computed here;
+- SP10 sent a placeholder contact address; this source requires the user's own
+  SEC_USER_AGENT and never supplies one.
+
+Verified 2026-12-15: 146 tests pass locally (11 new, SEC calls mocked).
+NOT verified live: no SEC_USER_AGENT was available in this environment, so
+the source has not been run against data.sec.gov. CI result for this commit
+is not known at the time of writing.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+f632bbeb9c56482fd47654aa3063a082a3e5e943,7f576a3ac0a9fd112c3006c3f2e7e00008103518,2026-12-15T13:46:17Z,2026-12-15T13:46:17Z,2026-12-15T13:46:21Z,,0.00,1,success,success,49554667482,,,3,545,3,Step 5b batch 4: uk_ch_accounts source (SP10 script 19); not yet run live,"Step 5b batch 4: uk_ch_accounts source (SP10 script 19); not yet run live
+
+Ports the general part of SP10's Companies House script: company-number
+resolution and iXBRL accounts extraction, as a registered, resumable,
+offline-buildable tier=scoped source (needs COMPANIES_HOUSE_API_KEY).
+SP10's study-specific parts (Regime/panel-driven target lists, 2026 PDF
+downloads) are not ported; PDFs belong to the scoped crawlers.
+
+Behaviour differs from SP10 and changes numbers if compared side by side:
+- company number: universe company_number, else the GLEIF registry id when the
+  GLEIF authority is a Companies House register (RA000585/6/7, checked
+  against GLEIF), else an EXACT normalised-name match that must be unique;
+  SP10 accepted the first search hit when no active match existed;
+- fiscal period comes from the filing's made_up_date and the iXBRL context
+  dates; SP10 used filing year minus one;
+- facts are matched by exact tag name, not substring, and only for
+  non-dimensional, annual (350-380 day) contexts; comparatives are kept, so
+  restatements show as value_first (earliest filing) vs value_latest with
+  filing dates, in the same layout as sec_edgar_facts; currency unit kept;
+- total assets use the direct Assets tag when present, else FixedAssets +
+  CurrentAssets, flagged derived=True (as SP10 did, but flagged);
+- signed values use the sign attribute and ixt number formats (zero-dash,
+  comma-decimal) and scale.
+http.get_bytes no longer forwards the Authorization header to a different host
+after a redirect (checked with two local servers).
+
+Verified 2026-12-15: 155 tests pass locally (20 in test_filings_sources.py,
+Companies House calls mocked; GLEIF registry codes checked against the GLEIF
+API). NOT verified live: no COMPANIES_HOUSE_API_KEY was available, so the
+Companies House API and Document API response shapes are taken from the
+published documentation and have not been run against the real service.
+CI result for this commit is not known at the time of writing.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+7c858c02cec894ce374ca9ab8d54de174fa639c8,f632bbeb9c56482fd47654aa3063a082a3e5e943,2026-12-15T13:53:39Z,2026-12-15T13:53:39Z,2026-12-15T13:53:43Z,,0.00,1,success,success,49556119681,,,3,51,0,uk_ch_accounts: report iXBRL coverage per firm; log live verification results,"uk_ch_accounts: report iXBRL coverage per firm; log live verification results
+
+Code: the uk_ch_crosswalk table gains accounts_filings and ixbrl_documents
+(counts since year_min) so PDF-only filers appear as ixbrl_documents = 0
+instead of silently producing no facts. No existing column or value changes.
+
+Record: docs/DEVELOPMENT_RECORD.md gains a dated live-verification log.
+2026-12-15 results: uk_ch_accounts run live with a real key on four companies
+(API shapes matched; Vodafone is PDF-only; Fever-Tree is an exempt-company
+balance sheet with no target concepts; Zoopla gave derived total assets for
+three period ends). wikidata_financials full run still NOT completed (HTTP 429,
+Retry-After 1000s, 5 attempts). sec_edgar_facts still NOT run live
+(no SEC_USER_AGENT in the data home).
+
+Verified 2026-12-15: 156 tests pass locally (1 new). CI result for this commit
+is not known at the time of writing.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+dd07c775a6fd16bbab115bba847d9903af44a110,7c858c02cec894ce374ca9ab8d54de174fa639c8,2026-12-15T13:55:59Z,2026-12-15T13:55:59Z,2026-12-15T13:56:03Z,,0.00,1,success,success,49556585947,,,1,1,1,Record live verification of sec_edgar_facts (2026-12-15),"Record live verification of sec_edgar_facts (2026-12-15)
+
+Docs only. Ran the source against data.sec.gov with the user's own
+SEC_USER_AGENT on four firms: Apple (10-K), Vodafone and SAP (20-F), and one
+name that is not an SEC registrant. Result: three ticker matches, one
+unmatched, 212 annual fact rows, ifrs-full facts returned in EUR and USD for
+SAP, 27 rows with more than one distinct value across filings, and the
+credential absent from catalog.json and the raw index. The value itself is
+deliberately not recorded anywhere. No code or reported numbers change.
+Open live checks: wikidata_financials (HTTP 429, Retry-After 1000s).
+
+CI result for this commit is not known at the time of writing.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+a343ab6086d7d19bba453d7e6a207e27cb453d3c,dd07c775a6fd16bbab115bba847d9903af44a110,2026-12-15T14:04:08Z,2026-12-15T14:04:08Z,2026-12-15T14:04:12Z,,0.00,1,success,success,49558232796,,,4,475,0,"Step 5b batch 5: simfin_statements source (SP10 script 21), live-verified","Step 5b batch 5: simfin_statements source (SP10 script 21), live-verified
+
+Ports SP10's SimFin backfill as a registered, resumable, offline-buildable
+tier=scoped source needing SIMFIN_API_KEY. redistribution=fetch_only: SimFin
+is a commercial provider, so its tables stay out of public deposits and the
+source never writes into the open entity spine (tested).
+
+Behaviour differs from SP10 and changes numbers if compared side by side:
+- firms link by simfin_id, exact ISIN, then exact ticker; SP10 also stripped
+  the exchange suffix from tickers (BP.L matched BP), which can collide across
+  listings. Shared tickers/ISINs are reported ambiguous;
+- each statement row keeps currency, Publish Date, Restated flag and the
+  provider's source URL; rows flagged TTM are skipped;
+- the first candidate column that holds a value is used (SP10 took the first
+  column present even when empty);
+- total debt is not combined here: short_term_debt and long_term_debt are
+  separate concepts, and provider signs are kept (R&D and capex are negative);
+  SP10 summed debt and took absolute values;
+- 429 is retried (Retry-After, else 3 s x attempt) and then reported with
+  partial progress kept; a remembered 404 costs no further call; the key is
+  sent only as a request header and appears in no file or message (tested).
+
+Verified 2026-12-15: 166 tests pass locally (10 new, SimFin calls mocked).
+Run live with the user's key on 4 firms: 3 ISIN matches, 118 annual rows,
+Apple total assets equal to EDGAR's; SimFin dates year-ends to month-end and
+delivers SAP in USD (see docs/DEVELOPMENT_RECORD.md). Open live check:
+wikidata_financials (HTTP 429). CI result for this commit is not known at the
+time of writing.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+0591264cec33a9ad0395879872f5eeb5a91590a0,a343ab6086d7d19bba453d7e6a207e27cb453d3c,2026-12-15T14:21:26Z,2026-12-15T14:21:26Z,2026-12-15T14:21:31Z,,0.00,1,success,success,49561796303,,,4,734,0,"Step 5b batch 6: jp_edinet_summary source (SP10 script 20), live-verified on two filing days","Step 5b batch 6: jp_edinet_summary source (SP10 script 20), live-verified on two filing days
+
+Ports SP10's EDINET Yuho backfill as a registered, offline-buildable
+tier=scoped source (fetch_only until the EDINET/Felo redistribution terms are
+checked). Uses FELO_API_KEY (Bearer, third-party wrapper) if set, else
+EDINET_API_KEY (official API); the key is sent only as a request header.
+
+Incremental by design, as requested:
+- every business day from 2018-01-01 to yesterday is listed once and stored
+  as the exact response, gzip-compressed; a day is covered once its file
+  exists, so later runs ask only for missing days;
+- a compact Yuho index is kept, so a different universe reuses the archive;
+- each matched Yuho/amended Yuho is downloaded once; only the verbatim summary
+  and header members are kept, with the full download's SHA-256 recorded.
+
+Rate limits: HTTP 429 (or any other HTTP or network error) stops the run at
+once with no sleep or retry; every day list and document fetched so far is
+already on disk and the state file is written in a finally block. The next run
+resumes from what is saved (tested for a stop during the day scan and during
+document download).
+
+Differs from SP10 and changes numbers if compared side by side:
+- exact element names in priority order, with accounting basis kept, replace
+  SP10's substring matching (e.g. any tag containing ':assets');
+- only whole-entity contexts are read (no dimensional members);
+- conflicting values for one element and period are dropped, never chosen, and
+  no fallback to a lower-priority element;
+- first-filed and latest values are kept per period (value_first/value_latest),
+  where SP10 kept whichever came first in a thread pool;
+- securities codes link by edinet_code, sec_code or ticker; shared codes are
+  ambiguous.
+
+Verified 2026-12-15: 182 tests pass locally (16 new, HTTP mocked). Live on two
+filing days: Takeda matches SP10 exactly (15 of 15 values). Not yet done: the
+full 2018-to-date backfill and a live rate-limit stop. CI result for this
+commit is not known at the time of writing.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+9b5d329164db5bf32583ed942ae00a9a20de5ec7,0591264cec33a9ad0395879872f5eeb5a91590a0,2026-12-15T14:54:34Z,2026-12-15T14:54:34Z,2026-12-15T14:54:39Z,,0.00,1,success,success,49568835625,,,5,556,3,"Step 5b batch 7: wikirate_answers source (assurance and climate-disclosure metrics), live-verified","Step 5b batch 7: wikirate_answers source (assurance and climate-disclosure metrics), live-verified
+
+New source with no SP10 counterpart: SP10's README lists WIKIRATE_API_KEY for
+'assurance metadata' but its script 08 never calls WikiRate, so there is no
+old output to compare with. Built from the WikiRate REST API v1 documentation
+(data.wikirate.org; headers apikey, x-api-token, Accept-Profile: api) and live
+probes.
+
+- tier=bulk, redistribution=open: every answer carries its licence (all
+  85,359 fetched were CC BY 4.0); attribution columns metric_designer and
+  source_names are kept per row, and each row records its fetch date.
+- Default metrics: 5 assurance/verification metrics and 15 climate-disclosure
+  and target metrics (GRI 305, Commons, GreenDex, SBTi, Net Zero Tracker),
+  extendable without code through reference/wikirate_metrics.csv.
+- Incremental: one probe per metric returns its answer count and newest
+  updated_at; a metric is downloaded again only if either changed. Pages are
+  saved as they arrive.
+- Rate limits: HTTP 429 or any other HTTP/network error stops the run at once
+  with no retry; saved pages are kept and the next run resumes at the next
+  page (tested mid-metric and between metrics). A Cloudflare-style HTML reply
+  is reported as unavailable, not parsed.
+- Company identifiers (LEI, ISIN, CIK in the 10-digit firms.cik form,
+  Wikidata, OpenCorporates) are kept for exact matching to the spine; no name
+  matching is done.
+- http.py: get_with_headers added (for the Content-Range total), and the
+  cross-host redirect guard now also drops x-api-token, apikey and
+  Ocp-Apim-Subscription-Key, not only Authorization.
+
+Verified 2026-12-15: 195 tests pass locally (13 new, HTTP mocked). Live in a
+temporary data home: 85,359 answers, 17,815 companies, second run 21 requests.
+Not verified: a real rate-limit stop. CI result for this commit is not known
+at the time of writing.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+4d53748c7d0f6ad683138c8f4d9c911b4dab7500,9b5d329164db5bf32583ed942ae00a9a20de5ec7,2026-12-15T14:58:38Z,2026-12-15T14:58:38Z,2026-12-15T14:58:42Z,,0.00,1,success,success,49569701595,,,3,4,4,Name HTTP 402 as a payment/quota stop in the EDINET and WikiRate sources,"Name HTTP 402 as a payment/quota stop in the EDINET and WikiRate sources
+
+The live EDINET backfill via the Felo wrapper stopped at HTTP 402 on
+2026-12-15 after saving 1,159 day lists (2018-01-01 to 2022-06-09) and its
+state file; the message called it a server error. 402 now reads as payment or
+quota required, and the stop-and-resume test covers it. No other behaviour
+changes.
+
+Verified 2026-12-15: 197 tests pass locally. CI result for this commit is not
+known at the time of writing.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+9aaba2fa4c75072122aac3b078b65937391820cf,4d53748c7d0f6ad683138c8f4d9c911b4dab7500,2026-12-15T15:11:03Z,2026-12-15T15:11:03Z,2026-12-15T15:11:08Z,,0.00,1,success,success,49572458692,,,1,1,0,Record the partial EDINET backfill and its 402 stop in the live verification log,"Record the partial EDINET backfill and its 402 stop in the live verification log
+
+Backfill via the Felo wrapper saved 1,159 day lists (2018-01-01 to 2022-06-09)
+and stopped at HTTP 402 on 2026-12-15; a resumed run with a replacement key
+was refused the same way on its first request. Paused by the user. No code
+change. This is a log entry only: the backfill is not complete.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+b465b48e416efd8187bcca5888d57511ba4a0e93,9aaba2fa4c75072122aac3b078b65937391820cf,2026-12-15T15:25:20Z,2026-12-15T15:25:20Z,2026-12-15T15:25:24Z,,0.00,1,success,success,49575631419,,,5,607,1,"Step 5b batch 8: nzdpu_emissions source (SP10 script 08), live-verified against SP10 output","Step 5b batch 8: nzdpu_emissions source (SP10 script 08), live-verified against SP10 output
+
+Ports SP10's NZDPU ingestion as a registered, resumable, offline-buildable
+tier=scoped source, redistribution=fetch_only (NZDPU re-publishes CDP and other
+disclosures whose redistribution terms are not verified). Credentials:
+NZDPU_TOKEN, or NZDPU_EMAIL + NZDPU_PASSWORD exchanged at /token; none is
+written to disk or into a message.
+
+Behaviour:
+- the company list (22 requests) is read each run; a company history is
+  downloaded once and again only when its last_updated_on changes;
+- HTTP 429 or any other HTTP/network error stops the run at once with progress
+  kept; a lapsed token is renewed once; the next run resumes;
+- outputs: nzdpu_emissions_crosswalk / _panel / _scope3, with revisions kept,
+  em-dash fields as missing (never zero), assurance block (first entry plus the
+  entry count) and the submission's units object when it carries anything.
+
+Differs from SP10 and can change numbers if compared side by side:
+- firms match by exact valid LEI, then a unique exact normalised name; SP10 also
+  accepted substring matches (shortest candidate wins), which can link the wrong
+  company; ambiguous names are reported, not guessed;
+- empty fields are missing, where SP10 kept the em dash as text in the
+  assurance columns;
+- all revisions of a disclosure are kept (revision column) instead of leaving
+  that to the reader.
+
+The Scope 3 spend-share formula is ported unchanged and tested case by case.
+Output files are named nzdpu_emissions_* on purpose: the legacy
+nzdpu_firm_year_panel / nzdpu_scope3_categories names the carbon-accounting
+recipe reads would otherwise map to this fetch_only source and flip that
+recipe's public-deposit verdict as a side effect. Pointing the recipe at this
+source, and deciding NZDPU's redistribution status, are separate steps.
+
+Verified 2026-12-15: 219 tests pass locally (23 new, HTTP mocked). Live on 16
+firms: 16 of 16 same company as SP10; emissions, spend-share and assurance
+fields identical on 76 firm-years. Correction to an earlier probe note: only
+22.5% of NZDPU companies have a valid LEI, not all. Not verified: a real rate
+limit stop, a full-universe run. CI result for this commit is not known at the
+time of writing.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+723e2b45ac93e5ac2b197b8746c7a58ee4066e02,b465b48e416efd8187bcca5888d57511ba4a0e93,2026-12-15T16:05:23Z,2026-12-15T16:05:23Z,,,,0,,,,,,2,71,5,Add license_confidence to wikirate_answers rows,"Add license_confidence to wikirate_answers rows
+
+WikiRate's CC BY label covers its own hosting, not the terms of the data an
+answer was compiled from. Each row now carries license_confidence:
+sourced (a source document is named), unverified (none named) or
+upstream_restricted (the designer republishes narrower terms: Net Zero
+Tracker, CDP). Designers can be added or reclassified in
+reference/wikirate_designers.csv; unknown values stop the build.
+
+Net Zero Tracker is flagged for every snapshot, which is conservative: its
+older releases may be CC BY (a licence change around Dec 2024 is reported but
+not confirmed here). Rows are never dropped. 15 tests in
+tests/test_wikirate_source.py pass locally; no CI run yet.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+ee376d158434509dc904e5eb524748e3fc4c0ce2,723e2b45ac93e5ac2b197b8746c7a58ee4066e02,2026-12-15T16:10:07Z,2026-12-15T16:10:07Z,,,,0,,,,,,2,32,5,Classify Net Zero Tracker rows by snapshot date in wikirate_answers,"Classify Net Zero Tracker rows by snapshot date in wikirate_answers
+
+Net Zero Tracker data was CC BY 4.0 up to 2 Dec 2024 and CC BY-NC 4.0 from
+3 Dec 2024 (zerotracker.net/data-terms-of-use, read 2026-12-16). A Net Zero
+Tracker row is now license_confidence ""sourced"" only when every named source
+is a dated snapshot before 12/2024 (""Net Zero Tracker Dataset MM/YYYY
+snapshot""). The 12/2024 snapshot, company-document sources and rows with no
+source stay ""upstream_restricted"", since the month alone does not show whether
+a December 2024 snapshot is the CC BY legacy release. A designers-file entry
+still overrides this.
+
+Local table after an offline rebuild: 3,668 sourced and 7,325
+upstream_restricted Net Zero Tracker rows. 15 tests in
+tests/test_wikirate_source.py pass locally; no CI run yet.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+0e4f198d2122aeabbaef8f93eb96533f46e9c1a5,ee376d158434509dc904e5eb524748e3fc4c0ce2,2026-12-15T16:14:52Z,2026-12-15T16:14:52Z,,,,0,,,,,,2,11,4,Rely on WikiRate's CC BY label for Commons and GreenDex rows,"Rely on WikiRate's CC BY label for Commons and GreenDex rows
+
+Almost no Commons or GreenDex answer names a source, so their origin cannot
+be traced (checked 2026-12-15). The project has decided to rely on WikiRate's
+CC BY 4.0 label for these two designers anyway (decision 2026-12-16). Their
+rows now get license_confidence ""label_trusted"", a new value that records the
+decision without claiming the origin is verified, rather than ""sourced"".
+A reference/wikirate_designers.csv entry reverses it per designer.
+
+Local table after an offline rebuild: 19,276 Commons and 22,903 GreenDex rows
+are label_trusted. 15 tests in tests/test_wikirate_source.py pass locally;
+no CI run yet.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+1134b43c4d61299a939208f7eec9f3d892fcc749,0e4f198d2122aeabbaef8f93eb96533f46e9c1a5,2026-12-15T16:20:08Z,2026-12-15T16:20:08Z,2026-12-15T16:21:51Z,,0.03,1,success,success,49588208693,,,3,89,0,Add open_wikirate_answers: deposit filter for wikirate_answers rows,"Add open_wikirate_answers: deposit filter for wikirate_answers rows
+
+Keeps rows whose license_confidence is sourced or label_trusted (configurable
+with allow=) and whose licence is plain CC BY: a missing licence or one with
+an NC or ND term is dropped. unverified and upstream_restricted rows are
+dropped. The result counts what each rule removed in df.attrs[""dropped""], and
+a table built before license_confidence existed is rejected with a clear
+error. Exported from causaterra.packs.carbon_accounting; not yet called by
+any build step.
+
+On the local table: 76,137 of 85,359 rows kept (7,325 upstream_restricted and
+1,897 unverified dropped). 24 tests in tests/test_open_wikirate_answers.py and
+tests/test_wikirate_source.py pass locally; no CI run yet.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+77657d91f59c0c0fa6220a69dc8a240782be049a,1134b43c4d61299a939208f7eec9f3d892fcc749,2026-12-15T16:34:27Z,2026-12-15T16:34:27Z,2026-12-15T16:36:05Z,,0.03,1,success,success,49591327843,,,3,420,0,"Step 5b batch 9: osi_emissions source (SP10 script 10), not yet run live","Step 5b batch 9: osi_emissions source (SP10 script 10), not yet run live
+
+Open Sustainability Index Scope 1, 2 and 3 and Scope 3 category emissions
+(scoped tier). The site states CC BY-SA 4.0 (read 2026-12-16), so the source
+is redistribution=""open"" with a share-alike note; each row keeps OSI's
+source_emission_link. Matching is exact LEI, else a unique exact normalised
+name (no substring matching, unlike SP10); a shared name is ""ambiguous"".
+Needs a personal OSI_API_KEY, with no fallback to SP10's shared demo key.
+Errors stop the run with progress saved and never name the URL, which holds
+the key. A company list that fills the 1,000 limit is flagged
+listing_complete=False, since the API's pagination is undocumented. Scope 2
+location-based keeps a reported 0 (SP10's `or` replaced it by scope_2).
+
+Not verified: no live run and no comparison with SP10's osi_* files, because
+no OSI key is available yet (requested 2026-12-16). Response shapes follow
+SP10 script 10. 13 tests in tests/test_osi_source.py and the full suite (243)
+pass locally; no CI run yet.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+c655c39b787232162b0b5eab8f57e9bcc40bd368,77657d91f59c0c0fa6220a69dc8a240782be049a,2026-12-15T16:46:25Z,2026-12-15T16:46:25Z,2026-12-15T16:47:18Z,,0.01,1,success,success,49593795357,,,6,370,0,Step 5b batch 10: us_treasury_10y source and add_market_proxies (SP10 script 12),"Step 5b batch 10: us_treasury_10y source and add_market_proxies (SP10 script 12)
+
+SP10 script 12 mixed one fetched series with study-specific derivations. It is
+split into a general rate source and general formulas:
+
+* us_treasury_10y (bulk, open): FRED series DGS10 (Board of Governors, H.15),
+  averaged by calendar year as a decimal. Needs a personal FRED_API_KEY, never
+  stored or shown. The DGS10 page carries no copyright note (read 2026-12-16);
+  the FRED API terms apply and their required notice is in the attribution. No
+  hard-coded fallback: a year without data stays missing.
+* add_market_proxies (carbon_accounting pack): earnings-yield and Easton cost
+  of equity, Bharath-Shumway distance to default and spread, 3-year ROA
+  dispersion, and their t+1 leads.
+
+Left to study configuration: SP10's Shock_t1 rules and the SEC full-text search.
+
+Checked: with SP10's own annual rates as input, the function reproduces
+SP10's h4_free_market_proxies.csv exactly (5,857 firm-years, nine columns,
+maximum difference 0.0). Live: us_treasury_10y returned 65 annual means
+(1962 to 2026, 2026 partial); 2017 to 2026 differ from SP10's ^TNX yearly
+averages by at most 6.9e-5 in decimal, so SP10 numbers will move only
+slightly. Both checks are logged in docs/DEVELOPMENT_RECORD.md. 15 new tests;
+the full suite (258) passes locally; no CI run yet.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+bcefc280e58187d950c8b701f654263d9677582f,c655c39b787232162b0b5eab8f57e9bcc40bd368,2026-12-15T17:05:47Z,2026-12-15T17:05:47Z,2026-12-15T17:05:52Z,,0.00,1,success,success,49597902419,,,12,1014,0,"Step 5b batch 11: Ember, NGER, REIT floor area and Climate TRACE facilities","Step 5b batch 11: Ember, NGER, REIT floor area and Climate TRACE facilities
+
+Add ember_yearly_electricity, au_nger_registered_corporations and
+climate_trace_facilities sources, plus the jurisdiction_grid_intensity,
+link_nger_firms and reit_floor_area pack helpers. Ember and NGER match SP10
+on shared rows; NGER linking and the EPRA threshold guard differ from SP10
+as logged. Climate TRACE is new work (no SP10 counterpart), flags
+other-manufacturing rows as external_terms and drops the Thumbnail token.
+README lists the sources and functions added since the Zenodo update.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+a2e3d8dca64ce7521acffdc7b30a4cd03390d762,bcefc280e58187d950c8b701f654263d9677582f,2026-12-15T17:10:06Z,2026-12-15T17:10:06Z,2026-12-15T17:10:36Z,,0.01,1,success,success,49598929658,,,5,399,0,Step 5b batch 12: yfinance_financials source (SP10 script 02),"Step 5b batch 12: yfinance_financials source (SP10 script 02)
+
+Add yfinance_financials (scoped, fetch_only): firm-year statements, market
+cap, Tobin's Q and equity volatility from Yahoo Finance, with SP10's
+arithmetic. One ticker at a time, no retries; a rate limit stops the run and
+a re-run resumes. Raw statements are saved per ticker. Checked live on four
+SP10 tickers: statement values identical, newest-year market cap differs by
+the quote date. README and development record updated.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+10a679aa0106a54438bb41332a3d189399ea9986,a2e3d8dca64ce7521acffdc7b30a4cd03390d762,2026-12-15T17:38:30Z,2026-12-15T17:38:30Z,,,,0,,,,,,4,455,0,Step 5b batch 13: kr_dart_financials source (Korea Open DART),"Step 5b batch 13: kr_dart_financials source (Korea Open DART)
+
+Add kr_dart_financials (bulk, fetch_only): key accounts of annual reports of
+listed Korean companies from the Open DART API, 100 companies per request,
+with first and latest values ordered by filing date so restatements and
+amended reports show. Needs the user's own DART_API_KEY. No retries; any
+HTTP or API-status error stops the run and a re-run resumes. Run live for four
+large firms: balance sheet identity holds on all rows and Samsung 2023 matches
+its published results. New work, no SP10 counterpart.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+54cc71e9cde3cc2eb06b50ff6ca439636b173790,10a679aa0106a54438bb41332a3d189399ea9986,2026-12-15T17:38:31Z,2026-12-15T17:38:31Z,2026-12-15T17:38:35Z,,0.00,1,success,success,49604930541,,,1,159,62,"Rewrite README: overview, licence governance, reproducibility, roadmap","Rewrite README: overview, licence governance, reproducibility, roadmap
+
+Restructure the README with badges, a how-it-works diagram, the live data
+source table, a licence and governance section (open, fetch_only, proprietary;
+WikiRate license_confidence; CC BY-SA note), reproducibility, repository
+layout, roadmap, citing and the required FRED notice.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+bbaa3b9848731ab598ddde1fd09ae5924e6a8e7f,54cc71e9cde3cc2eb06b50ff6ca439636b173790,2026-12-15T17:46:12Z,2026-12-15T17:46:12Z,2026-12-15T17:46:28Z,,0.00,1,success,success,49606572014,,,5,388,0,Step 5b batch 14: no_brreg_accounts source (Norway Bronnoysund),"Step 5b batch 14: no_brreg_accounts source (Norway Bronnoysund)
+
+Add no_brreg_accounts (scoped, open, NLOD): per firm, the unit record from
+Enhetsregisteret and the key figures of the last three years of annual
+accounts from Regnskapsregisteret, consolidated and company, in the filing
+currency. No key needed. Requests 3 s apart as the register recommends; a 404
+is recorded, any other error stops the run and a re-run resumes. Firms link by
+organisation number or a unique exact normalised name; shared names stay
+ambiguous. Bank and insurer layouts are recorded as unsupported_layout. Run
+live for five firms; source quirks (Yara) are logged in the development record.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+19355362aaf631e0928acf5900395cffe1da2324,bbaa3b9848731ab598ddde1fd09ae5924e6a8e7f,2026-12-16T03:44:35Z,2026-12-16T03:44:35Z,,,,0,,,,,,8,656,1,Step 5b: report PDF register and company-website report crawler,"Step 5b: report PDF register and company-website report crawler
+
+Add report_pdf_register and stage_report_pdf: where each PDF read by
+report_pdfs came from (address, date, SHA-256, licence note). Nothing is
+downloaded.
+
+Add corporate_report_links (scoped, fetch_only): lists CDP, climate,
+sustainability and annual report PDFs on firms' own websites, from the
+universe or Wikidata P856. Obeys robots.txt, stops at refusals and bot checks,
+downloads no PDF. Replaces the search-engine scraping of SP10 script 07.
+Run live on three sites; limits are in the development record.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+e9179bf23cd7ec655df894ffc2edffd0030f24c1,19355362aaf631e0928acf5900395cffe1da2324,2026-12-16T03:44:36Z,2026-12-16T03:44:36Z,2026-12-16T03:44:40Z,,0.00,1,success,success,49712535019,,,1,19,0,"README: author ORCID, econometrics highlight and layer, clean-panel example","README: author ORCID, econometrics highlight and layer, clean-panel example
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+218584ebd099d8c182173417a4c3c10dd8e22be8,e9179bf23cd7ec655df894ffc2edffd0030f24c1,2026-12-16T03:50:29Z,2026-12-16T03:50:29Z,,,,0,,,,,,1,11,9,README: add econometrics.py and cli.py to repository layout,"README: add econometrics.py and cli.py to repository layout
+
+Reorder the layout tree to follow the layer table under How it works.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+26598a8ba641126b7cb990308bbb829192475f96,218584ebd099d8c182173417a4c3c10dd8e22be8,2026-12-16T03:55:31Z,2026-12-16T03:55:31Z,2026-12-16T03:55:51Z,,0.01,1,success,success,49714040576,,,5,194,1,Step 5b: manual download queue for ASX and HKEX reports,"Step 5b: manual download queue for ASX and HKEX reports
+
+The ASX and HKEX website terms bar robots without written consent, so no
+crawler was built (SP10 script 17 is not ported). report_download_queue
+lists .AX and .HK firm-years from the universe for download by hand, and
+stage_downloaded records the files with stage_report_pdf. Neither makes a
+network request.
+
+Verified: 318 tests pass locally; CI not run (not pushed). Trial build on
+SP10's panel: 1,737 firm-years. stage_downloaded run in tests only.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+344c30db8a31543eabe48fb978d702f0e4585727,26598a8ba641126b7cb990308bbb829192475f96,2026-12-16T05:15:34Z,2026-12-16T05:15:34Z,2026-12-16T05:16:56Z,,0.02,1,success,success,49725119698,,,5,284,0,Step 5b: br_cvm_financials source (Brazil consolidated statements),"Step 5b: br_cvm_financials source (Brazil consolidated statements)
+
+Key figures (assets, debt, equity, revenue, net income) from local copies of
+CVM's consolidated DFP statements, 2010 to 2024, taken from M. Perlin's
+Harvard Dataverse dataset because CVM's server refused an automated request.
+Universe firms link by cnpj, cd_cvm, ticker (CVM registration tables from
+the cvmdata mirror) or exact name. The source makes no network request.
+
+Verified: 322 tests pass locally; CI not run (not pushed). Real files with
+SP10's 88 .SA tickers: 86 linked; of SP10's 213 rows 195 are linked, total
+assets within 1% on 193. Figures not checked against CVM's own files.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+7e570b9b28000d6848583ed58f16f75a7cc4a1e8,344c30db8a31543eabe48fb978d702f0e4585727,2026-12-16T07:15:19Z,2026-12-16T07:15:19Z,2026-12-16T07:15:24Z,,0.00,1,success,success,49742061042,,,18,54,60,"Make comments, tests and development record study-independent","Make comments, tests and development record study-independent
+
+Comments, docstrings and test comments now describe behaviour on its own
+terms. The development record keeps what was run and what the services
+returned, without study-specific comparisons. No behaviour change.
+
+Verified: 322 tests pass locally; CI not run at commit time.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+de21de711af11c7e35f0a0ac4de3cd5116ffc2da,7e570b9b28000d6848583ed58f16f75a7cc4a1e8,2026-12-16T07:31:47Z,2026-12-16T07:31:47Z,2026-12-16T07:40:21Z,,0.14,1,success,success,49745864215,,,3,84,0,Add engineering charter and quality gates,"Add engineering charter and quality gates
+
+The charter states the project's invariants, module boundaries and review
+lenses. gates.json runs the test suite and a local check that fails when a
+term from an untracked list appears in tracked or new files. Gate evidence
+files are ignored.
+
+Verified: both gates passed locally (322 tests); the name check was seen to
+fail on a probe file. CI not run at commit time.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+2b98eca05ae862e6687303a6f513e9d9adc7dd5d,de21de711af11c7e35f0a0ac4de3cd5116ffc2da,2026-12-16T08:00:28Z,2026-12-16T08:00:28Z,2026-12-16T08:00:33Z,,0.00,1,success,success,49748978578,,,1,1,0,Record the completed EDINET full-history backfill,"Record the completed EDINET full-history backfill
+
+Adds the live-run row for jp_edinet_summary through the official API, with
+its counts and limits. Documentation only.
+
+Verified: unit and independence gates passed locally (322 tests); CI not run
+at commit time.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+8df519e7a8bcd3e613b72d8de76a96b16ed6dc25,2b98eca05ae862e6687303a6f513e9d9adc7dd5d,2026-12-16T08:12:42Z,2026-12-16T08:12:42Z,2026-12-16T08:13:41Z,,0.02,1,success,success,49751126591,,,5,385,0,Add specs and plans for two v0.1.x work items,"Add specs and plans for two v0.1.x work items
+
+Portable provenance, deposit description and unit guard (with ADR 0001),
+and estimator parity tests against R tools with three pitfall examples.
+Both are approved by the maintainer; no code is written yet, and the
+provenance design has not been independently reviewed.
+
+Local run before commit: 322 tests passed; independence check passed.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+d9b675d1fb37b978f130b09d64116b50ece11be1,8df519e7a8bcd3e613b72d8de76a96b16ed6dc25,2026-12-16T08:36:41Z,2026-12-16T08:36:41Z,2026-12-16T08:37:22Z,,0.01,1,success,success,49755124386,,,5,376,90,Revise the provenance and deposit design after two reviews,"Revise the provenance and deposit design after two reviews
+
+Add both design review records and revise the spec, plan and ADR 0001.
+
+- Verification never prints a computed hash, refuses network paths by
+  their text and rejects an unknown schema version.
+- Tables and artifacts are read from the manifest's own folder; a panel
+  that cannot be located is given with --panel and matched by hash.
+- A ratio with one declared unit keeps it, and convert_units has a
+  stated contract.
+
+Design only; nothing is implemented. A third design review is pending.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+415f3f9804277f661c479f1d02814ecebf4a1477,d9b675d1fb37b978f130b09d64116b50ece11be1,2026-12-16T08:51:00Z,2026-12-16T08:51:00Z,2026-12-16T08:51:37Z,,0.01,1,success,success,49757538833,,,10,267,24,Refuse spec names that write outside the output folder,"Refuse spec names that write outside the output folder
+
+A `table` or `figure` setting became a file name unchecked, so an absolute
+or `../` value could overwrite a file elsewhere. Both writers now require a
+plain file name: not empty, no '/', '\' or ':', no leading '.'. A name with
+':' that used to work on Linux is now refused. Reported numbers are unchanged.
+
+Design, no behaviour change:
+- Apply the two fixes from design review 3: on Windows any recorded path
+  starting with a separator is refused, and a dot folder is not accepted as
+  a recorded study root.
+- Record the frictionless spike: 5.21.0 installs on Python 3.11 and 3.12;
+  key fields need `required`, and midnight-only datetimes are typed `date`.
+
+Verified: unit and independence gates passed locally (Windows, Python 3.12);
+the new tests were seen to fail before the fix. CI not run at commit time.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+d5179fa12f67bd34425739a9714fe4fae5894edb,d9b675d1fb37b978f130b09d64116b50ece11be1 415f3f9804277f661c479f1d02814ecebf4a1477,2026-12-16T08:56:06Z,2026-12-16T08:56:06Z,2026-12-16T08:56:09Z,,0.00,1,success,success,49758323266,,,0,0,0,Merge pull request #1 from jgp-founder/safe-output-names,"Merge pull request #1 from jgp-founder/safe-output-names
+
+Refuse spec names that write outside the output folder"
+02933e46f3410720e9accd456a3b29bb899a4e07,d5179fa12f67bd34425739a9714fe4fae5894edb,2026-12-16T09:03:53Z,2026-12-16T09:03:53Z,2026-12-16T09:04:11Z,,0.01,1,success,success,49759726552,,,14,1029,87,Save portable paths in manifests and treat them as untrusted in verify,"Save portable paths in manifests and treat them as untrusted in verify
+
+run_manifest.json held absolute paths, which carry the account name, and it
+verified only from the original machine. causaterra-verify also followed any
+recorded path and printed the hash of what it read.
+
+Manifest schema 1.1:
+- A path in the study folder is relative, one in the data home starts with
+  $CAUSATERRA_HOME/, any other is <external>/<file name>. Local folders are
+  also removed from every other key and string.
+- New study_root field. Dot files in the output folder are not recorded.
+
+causaterra-verify:
+- New --root, --home and --panel options.
+- Never prints a computed hash. Refuses network paths by their text (on
+  Windows, any path starting with a separator), dot files, unknown or missing
+  schema_version, and output names that are not plain files.
+- 0.1.0 manifests still verify, apart from the refusals above.
+
+default_home moves to causaterra.core.home. <panel>.provenance.json still
+holds full paths. Reported numbers are unchanged.
+
+Verified: unit (420 passed, 1 skipped) and independence gates passed locally
+(Windows, Python 3.12); the new tests were seen to fail before the change.
+The skipped test needs file links. CI not run at commit time.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+8a787db71591c72af84c352e5c861991225f8a50,d5179fa12f67bd34425739a9714fe4fae5894edb 02933e46f3410720e9accd456a3b29bb899a4e07,2026-12-16T09:12:08Z,2026-12-16T09:12:08Z,2026-12-16T09:12:13Z,,0.00,1,success,success,49761205172,,,0,0,0,Merge pull request #2 from jgp-founder/portable-manifest,"Merge pull request #2 from jgp-founder/portable-manifest
+
+Save portable paths in manifests and harden causaterra-verify"
+918d301b7c3a32d9e15a333e67c18c141cd5de0e,8a787db71591c72af84c352e5c861991225f8a50,2026-12-16T09:16:19Z,2026-12-16T09:16:19Z,2026-12-16T09:16:27Z,,0.00,1,success,success,49761996860,,,6,209,22,Write portable paths in extract provenance and the deposit manifest,"Write portable paths in extract provenance and the deposit manifest
+
+<panel>.provenance.json recorded the data home, the extract settings and the
+study inputs as absolute paths, which carry the account name.
+
+- Provenance schema_version 1.1: paths follow the same rules as in the run
+  manifest, and local folders are removed from every other key and string.
+  <panel>.public_deposit.json is cleaned the same way.
+- study_inputs is now a list of {path, sha256, size_bytes} instead of a
+  path-to-hash mapping, so two external files with one name are both kept.
+  Nothing in the package reads it.
+- A leak scan runs an extract and a study and searches every written file.
+
+Panel values are written as they are. Reported numbers are unchanged.
+
+Verified: unit (429 passed, 1 skipped) and independence gates passed locally
+(Windows, Python 3.12); the new tests were seen to fail before the change.
+CI not run at commit time.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+a236dc711dcc51b1e6469bac226155631109b447,8a787db71591c72af84c352e5c861991225f8a50 918d301b7c3a32d9e15a333e67c18c141cd5de0e,2026-12-16T09:20:01Z,2026-12-16T09:20:01Z,2026-12-16T09:20:04Z,,0.00,1,success,success,49762653327,,,0,0,0,Merge pull request #3 from jgp-founder/portable-provenance,"Merge pull request #3 from jgp-founder/portable-provenance
+
+Write portable paths in extract provenance and the deposit manifest"
+9ffd0b910b891b0ee410c02a3098c8d5b88430a7,a236dc711dcc51b1e6469bac226155631109b447,2026-12-16T09:26:27Z,2026-12-16T09:26:27Z,2026-12-16T09:26:37Z,,0.00,1,success,success,49763861042,,,6,204,1,Record the command and dependency versions in the run manifest,"Record the command and dependency versions in the run manifest
+
+The manifest listed seven package versions, not the environment that was
+used, and did not say how a run was started.
+
+- command: `causaterra-run` and the options given, rebuilt from the parsed
+  arguments, with portable paths. Empty for a run from Python.
+- environment: name and version of every installed dependency of CausaTerra,
+  direct or indirect, including optional extras other than dev. Collected
+  once per process.
+- packaging is now a declared dependency.
+
+`packages` is unchanged. Reported numbers are unchanged.
+
+Verified: unit (435 passed, 1 skipped) and independence gates passed locally
+(Windows, Python 3.12); the new tests were seen to fail before the change.
+CI not run at commit time.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+ba99c9f48af031df17eb94e6ba16094bc2ff17a9,a236dc711dcc51b1e6469bac226155631109b447 9ffd0b910b891b0ee410c02a3098c8d5b88430a7,2026-12-16T09:29:53Z,2026-12-16T09:29:53Z,2026-12-16T09:29:56Z,,0.00,1,success,success,49764454715,,,0,0,0,Merge pull request #4 from jgp-founder/manifest-environment,"Merge pull request #4 from jgp-founder/manifest-environment
+
+Record the command and dependency versions in the run manifest"
+fbff9b9567bf6434027583967a5b48274eea752e,ba99c9f48af031df17eb94e6ba16094bc2ff17a9,2026-12-16T09:38:27Z,2026-12-16T09:38:27Z,2026-12-16T09:38:36Z,,0.00,1,success,success,49766066028,,,7,429,16,Add causaterra-verify --rerun to recompute and compare the recorded tables,"Add causaterra-verify --rerun to recompute and compare the recorded tables
+
+Verification showed that files were unchanged, not that the recorded settings
+and panel still produce the recorded tables.
+
+- --rerun recomputes the tables from the recorded spec and panel and compares
+  them: text exactly, numbers within tolerance. Different package versions are
+  warnings.
+- The tolerances moved from the golden tests into causaterra.core.rerun, with
+  the same values.
+- It does not run when verify refused anything in the manifest, for a schema
+  other than 1.1, for studies with adapters or an in-memory panel, or for a
+  panel whose SHA-256 differs.
+- verify now reports `refused` in its result.
+
+Only tables are compared, not figures or the report. Reported numbers are
+unchanged.
+
+Verified: unit (456 passed, 1 skipped) and independence gates passed locally
+(Windows, Python 3.12); the first 20 re-run tests were seen to fail before the
+change. CI not run at commit time.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+358bce4d5c76da1f8f5a41debdc881b18a7d1985,ba99c9f48af031df17eb94e6ba16094bc2ff17a9 fbff9b9567bf6434027583967a5b48274eea752e,2026-12-16T09:54:25Z,2026-12-16T09:54:25Z,2026-12-16T09:54:31Z,,0.00,1,success,success,49768963651,,,0,0,0,Merge pull request #5 from CausaTerra/rerun,"Merge pull request #5 from CausaTerra/rerun
+
+Add causaterra-verify --rerun to recompute and compare the recorded tables"
+a716d23515bed2262261f84b6f972683e9d40aa1,358bce4d5c76da1f8f5a41debdc881b18a7d1985,2026-12-16T09:56:20Z,2026-12-16T09:56:20Z,2026-12-16T09:56:29Z,,0.00,1,success,success,49769321110,,,4,8,8,Point repository addresses at the CausaTerra organisation,"Point repository addresses at the CausaTerra organisation
+
+The repository was transferred to CausaTerra/CausaTerra. README.md,
+pyproject.toml, CITATION.cff and .zenodo.json still named the old owner.
+Addresses only.
+
+Verified: unit and independence gates passed locally (Windows, Python 3.12).
+CI not run at commit time.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+71e484dcc57e70bdde3903a107a39fc9e332edaa,358bce4d5c76da1f8f5a41debdc881b18a7d1985 a716d23515bed2262261f84b6f972683e9d40aa1,2026-12-16T10:04:08Z,2026-12-16T10:04:08Z,2026-12-16T10:04:12Z,,0.00,1,success,success,49770723555,,,0,0,0,Merge pull request #6 from CausaTerra/org-address,"Merge pull request #6 from CausaTerra/org-address
+
+Point repository addresses at the CausaTerra organisation"
+be4ab0a6d5e99a1408a5de75df472a0bae43c6f9,71e484dcc57e70bdde3903a107a39fc9e332edaa,2026-12-16T10:08:29Z,2026-12-16T10:08:29Z,2026-12-16T10:08:38Z,,0.00,1,success,success,49771552407,,,7,306,3,Describe the public deposit panel with a Frictionless data package,"Describe the public deposit panel with a Frictionless data package
+
+A public deposit shipped a panel with no machine-readable description of its
+columns, types, key or sources.
+
+- A public deposit now writes <stem>_public.datapackage.json: column types as
+  written to CSV or Parquet, one source line per consumed source, and a primary
+  key on the unit and time columns when both are kept, filled and unique.
+  Otherwise the extract says why there is none.
+- No package-wide licence, because columns carry different licences.
+- frictionless[parquet] is added to the dev extra to validate it in tests; it
+  is not a runtime dependency.
+
+Panel values and reported numbers are unchanged.
+
+Verified: unit (470 passed, 1 skipped) and independence gates passed locally
+(Windows, Python 3.12, frictionless 5.21.0); the new tests were seen to fail
+before the change. CI not run at commit time.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+023016c1f74af232fda45bde1ff9a4aee401b70b,71e484dcc57e70bdde3903a107a39fc9e332edaa,2026-12-16T10:15:21Z,2026-12-16T10:15:21Z,2026-12-16T10:15:30Z,,0.00,1,success,success,49772831005,,,1,62,0,Publish releases to PyPI with trusted publishing,"Publish releases to PyPI with trusted publishing
+
+On a published GitHub release the workflow checks that the tag matches the
+version, runs the tests, builds and checks the distributions, and uploads them
+from the `pypi` environment. No token is stored.
+
+Verified locally: the package builds and passes `twine check`, the YAML parses
+and the forbidden-term search found nothing. The workflow has not run.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+07a339ce329d77d352c3cc86ee916c03ee7e5986,71e484dcc57e70bdde3903a107a39fc9e332edaa 023016c1f74af232fda45bde1ff9a4aee401b70b,2026-12-16T10:18:36Z,2026-12-16T10:18:36Z,2026-12-16T10:18:39Z,,0.00,1,success,success,49773422840,,,0,0,0,Merge pull request #8 from CausaTerra/publish-workflow,"Merge pull request #8 from CausaTerra/publish-workflow
+
+Publish releases to PyPI with trusted publishing"
+c54cb96112cf3d192821e50c96773475fb496895,07a339ce329d77d352c3cc86ee916c03ee7e5986 be4ab0a6d5e99a1408a5de75df472a0bae43c6f9,2026-12-16T10:19:19Z,2026-12-16T10:19:19Z,2026-12-16T10:19:23Z,,0.00,1,success,success,49773554021,,,0,0,0,Merge pull request #7 from CausaTerra/data-package,"Merge pull request #7 from CausaTerra/data-package
+
+Describe the public deposit panel with a Frictionless data package"
+e7d074f849cfb76a45b97dd6a4a2a038d8803710,c54cb96112cf3d192821e50c96773475fb496895,2026-12-16T10:25:13Z,2026-12-16T10:25:13Z,2026-12-16T10:25:23Z,,0.00,1,success,success,49774670779,,,7,286,3,Refuse to roll up values in different units,"Refuse to roll up values in different units
+
+rollup_panel added values without looking at their unit or currency.
+
+- A column <column>_unit, or RollupRule.unit_cols, declares units. When one
+  group holds two, or a contributing row has none, rollup_panel raises
+  UnitError. The output carries <out_col>_unit, so a later roll-up across
+  different units is refused too.
+- convert_units converts between kgCO2e, tCO2e and ktCO2e, or kWh, MWh, GJ and
+  TJ.
+
+Behaviour change: data that already has a <column>_unit column with mixed values
+in a group now raises. Calls without declared units are unchanged, and a
+mismatch with no declared unit is not detected.
+
+Verified: unit (510 passed, 1 skipped) and independence gates passed locally
+(Windows, Python 3.12); the new tests were seen to fail before the change.
+CI not run at commit time.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+35453a55db0c3ef51d5aed40703f209bd40829f0,c54cb96112cf3d192821e50c96773475fb496895 e7d074f849cfb76a45b97dd6a4a2a038d8803710,2026-12-16T10:30:58Z,2026-12-16T10:30:58Z,2026-12-16T10:31:02Z,,0.00,1,success,success,49775690487,,,0,0,0,Merge pull request #9 from CausaTerra/units,"Merge pull request #9 from CausaTerra/units
+
+Refuse to roll up values in different units"
+b4df92d142447ded8ba3f3376c49e187d8d1b509,35453a55db0c3ef51d5aed40703f209bd40829f0,2026-12-16T10:45:23Z,2026-12-16T10:45:23Z,2026-12-16T10:45:38Z,,0.00,1,success,success,49778335554,,,3,15,3,Document the new verify refusals and limits and record the v0.1.x work,"Document the new verify refusals and limits and record the v0.1.x work
+
+README: a --rerun example, the refusal of a missing or unknown
+schema_version, what --skip-inputs is for, and which local paths are kept.
+Development record: an entry for the portable provenance, data package and
+unit guard commits, with what was not checked. Plan: slice 9 marked done.
+
+No code and no reported number changes. Local run before commit: 510 tests
+passed, 1 skipped.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+60027a1f94fd35c1d9d295ee764daf46a02e6509,35453a55db0c3ef51d5aed40703f209bd40829f0 b4df92d142447ded8ba3f3376c49e187d8d1b509,2026-12-16T10:51:37Z,2026-12-16T10:51:37Z,2026-12-16T10:51:41Z,,0.00,1,success,success,49779418934,,,0,0,0,Merge pull request #10 from CausaTerra/readme-v01x,"Merge pull request #10 from CausaTerra/readme-v01x
+
+Document the v0.1.x refusals, limits and development record"
+82c5278533f1e7cca2f3d8dba536b76be0112a4b,60027a1f94fd35c1d9d295ee764daf46a02e6509,2026-12-16T12:12:59Z,2026-12-16T12:12:59Z,,,,0,,,,,,16,1257,26,Fix the v0.1.x code review and red team findings,"Fix the v0.1.x code review and red team findings
+
+verify reads only regular files, refuses a linked study folder, fails a
+manifest that records no table or artifact and says when a recorded hash was
+not checked. --rerun picks tolerances by the analysis that ran and shows what
+the library prints in escaped form. Unit roll-ups keep labels on their rows,
+and a duration column is declared as one. README limits updated to match.
+Adds both code reviews, their scripts and the release check (NO-GO for now).
+
+Local run on Windows 11, Python 3.12, 2026-12-16: 543 passed, 1 skipped. The
+last three fixes (code review 1 rows R4, R9, R12) have had no independent
+review. CI had not run when this was committed.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+2df838cb866bb0d600cf41a37b63181de8de1a3e,82c5278533f1e7cca2f3d8dba536b76be0112a4b,2026-12-16T12:13:00Z,2026-12-16T12:13:00Z,2026-12-16T12:14:10Z,,0.02,1,success,success,49794020812,,,3,192,1,Warn that WikiRate identifiers can belong to another firm,"Warn that WikiRate identifiers can belong to another firm
+
+Docstrings only; no behaviour or reported number changes. Records the
+2026-12-16 check of the stored WikiRate company identifiers, with its
+reproduction script.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+24ed460c8a82accb238e543e6fb9a6622cd42751,60027a1f94fd35c1d9d295ee764daf46a02e6509 2df838cb866bb0d600cf41a37b63181de8de1a3e,2026-12-16T12:17:42Z,2026-12-16T12:17:42Z,2026-12-16T12:17:45Z,,0.00,1,success,success,49794680075,,,0,0,0,Merge pull request #11 from CausaTerra/v01x-review-fixes,"Merge pull request #11 from CausaTerra/v01x-review-fixes
+
+Fix v0.1.x review findings in verify, --rerun and unit roll-ups"
