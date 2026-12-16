@@ -39,7 +39,7 @@ Key decision: [ADR 0001](../../adr/0001-portable-paths-in-provenance.md).
 | 1 | M1 | Spike: `frictionless` installs on both Python versions, checks a primary key, reads a Parquet resource; record the version | AC8 risk | none kept | [Spike](spike-frictionless.md) | - | [x] |
 | 2 | M1 | `plain_name` at the table and figure writers | AC13 (run) | `core/portable.py`, `analyses/base.py`, `econometrics.py` | Hostile-name test with sentinel files | - | [x] |
 | 3 | M1 | Path fields and sweep; `core/home.py`; manifest `1.1`; `verify` with `--root`, `--home`, `--panel` and refusals; dot files not recorded; `0.1.0` fixture | AC2, AC3, AC12, AC14, AC17, AC18 | `core/portable.py`, `core/home.py`, `warehouse/home.py`, `core/manifest.py`, `core/study.py`, `cli.py` | `tests/test_verify.py`, hostile manifests | 2 | [x] |
-| 4 | M1 | Provenance and public-deposit manifest portable; `study_inputs` list; leak scan | AC1, AC16 | `warehouse/extract.py`, `reporting/bundle.py` | Leak scan over an extract plus run, with planted leaks | 3 | [ ] |
+| 4 | M1 | Provenance and public-deposit manifest portable; `study_inputs` list; leak scan | AC1, AC16 | `warehouse/extract.py`, `reporting/bundle.py` | `tests/test_leak_scan.py` | 3 | [x] |
 | 5 | M1 | `command` and `environment` | AC4 | `core/manifest.py`, `cli.py` | Manifest field tests | 3 | [ ] |
 | 6 | M2 | `causaterra-verify --rerun`, shared tolerances, refusals | AC5, AC6, AC7, AC13 (re-run), AC15 | `core/rerun.py`, `cli.py`, `tests/test_golden.py` (imports tolerances, values unchanged) | `tests/test_rerun.py` | 3, 5 | [ ] |
 | 7 | M3 | Data package descriptor; `frictionless` in the `dev` extra | AC8, AC9 | `core/datapackage.py`, `warehouse/extract.py`, `pyproject.toml` | Validator tests, CSV and Parquet | 1, 4 | [ ] |
