@@ -45,6 +45,7 @@ These fields do not all run difference-in-differences. What they share is the da
 - **Ratio-safe rollups.** Cross-grain aggregation (`sum`, `weighted_mean`, `ratio_of_sums`, with `min_coverage`) so averaged ratios are not mistaken for ratios of sums.
 - **Licence governance built in.** Every source declares `open`, `fetch_only` or `proprietary`; a public deposit redacts what it may not redistribute and ships verification hashes and rebuild commands.
 - **Declarative studies.** One `StudySpec` v2 YAML runs causal designs (`absorbing_binary`, `on_off`, `continuous_dose`) or non-causal cross-sectional assessments.
+- **Built-in econometrics.** NumPy/SciPy estimators: two-way fixed effects with two-way clustered (Cameron-Gelbach-Miller) standard errors, Webb six-point wild cluster bootstrap, entropy balancing, propensity-score matching, Heckman selection and 2SLS.
 - **Provenance for every number.** Each run writes `run_manifest.json` and `replication_report.md`.
 - **Regression-locked.** Two synthetic cases pin all 13 carbon-accounting tables to 1e-9, so a refactor that changes any number fails CI.
 
@@ -78,6 +79,7 @@ The repository holds **code only**. Fetched data lives in the data home (git-ign
 | Warehouse | `causaterra.warehouse` | Source registry, fetchers, data home, Parquet entity spine, extract |
 | Core | `causaterra.core` | `StudySpec`, study runner, metric lineage, keys and rollups, licences, manifests |
 | Analyses | `causaterra.analyses` | Table builders: descriptives, coverage, DiD, PSM, event study, moderation, placebo, Heckman, lead-lag, IV |
+| Estimators | `causaterra.econometrics` | Fixed effects, clustered and bootstrap inference, balancing, matching, selection, IV |
 | Packs | `causaterra.packs` | Field-specific sources, derivations and table presets |
 
 ## Quickstart
@@ -158,6 +160,21 @@ analyses:
   - {name: event_study, outcomes: [renewable_share]}                 # pre-trend test on all leads
   - {name: placebo_loo, outcome: renewable_share, loo_col: region}
 ```
+
+Already have a clean panel? You can skip ingest and extract.
+
+```yaml
+panel: my_panel.csv
+out_dir: outputs
+analyses:
+  - {name: did, outcomes: [CMW]}   # your outcome column; CMW is derived by the carbon pack
+```
+
+```powershell
+causaterra-run --config study.yaml
+```
+
+The defaults expect `ticker`, `year`, `jurisdiction`, `sector` and `Regime` columns. Other names can be set in the config.
 
 ## Carbon accounting pack
 
@@ -292,6 +309,8 @@ CI runs the suite on Ubuntu and Windows with Python 3.11 and 3.12 for every push
 | `v1.0.0` | Documentation site, coverage benchmark, software paper |
 
 ## Citing CausaTerra
+
+Author: John Goyena Pardiñas ([ORCID 0009-0004-1092-671X](https://orcid.org/0009-0004-1092-671X)).
 
 Cite the software with the **concept DOI** [10.5281/zenodo.25237748](https://doi.org/10.5281/zenodo.25237748), which always resolves to the latest version. To pin an exact release, use its version DOI (v0.1.0: [10.5281/zenodo.25237749](https://doi.org/10.5281/zenodo.25237749)). Machine-readable metadata is in [CITATION.cff](CITATION.cff).
 
