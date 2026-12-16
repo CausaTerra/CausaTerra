@@ -51,6 +51,17 @@ The history is
 - **Release `v0.1.0`** was created from `c9a7f77` (CI green). The Zenodo DOI was minted after the release, from the
   GitHub integration.
 
+- **`v0.1.x` portable provenance, deposit description and unit guard, 2026-12-16** (spec and plan in
+  `.engineering/work/v01x-provenance-deposit/`). Commits, each merged to `main` through a pull request: `415f3f9`
+  (names that write outside the output folder are refused), `02933e4` (portable manifest, hardened `verify`, schema
+  `1.1`), `918d301` (portable provenance and deposit manifest), `9ffd0b9` (command and dependency versions), `fbff9b9`
+  (`verify --rerun`), `be4ab0a` (data package descriptor), `e7d074f` (unit guard). CI passed on each of these commits.
+  No golden value was changed. Newly refused: a `table` or `figure` name with a path in it; mixed units where units are
+  declared; a manifest with a network path, a dot file or no known `schema_version`. `verify` no longer prints computed
+  hashes. Not done or not checked at this entry: the planned fresh-session code review and `red-team` of a hostile
+  manifest and spec; the whole Frictionless version 2 profile; re-running studies that use adapters or an in-memory
+  panel; unit mismatches where no unit is declared. Not released: the package version is still `0.1.0`.
+
 ## Live verification log (manual runs against the real services)
 
 CI runs offline with mocked HTTP, so it shows the code works against recorded response shapes, not that the
