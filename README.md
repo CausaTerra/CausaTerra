@@ -276,15 +276,17 @@ Free data also has gaps (supplier-level CDP detail, thin emerging-market financi
 
 ```text
 src/causaterra/
-├── core/         study spec and runner, metric lineage, keys and rollups, licences, manifests
-├── warehouse/    source registry, fetchers, data home, entity spine, extract
-├── analyses/     table builders and presets
-├── packs/        carbon_accounting (implemented); lcsa, climate, greenops (planned)
-├── plugins/      adapters for local or proprietary overlays
-└── reporting/    replication report
-tests/            unit tests plus golden regression tests
-examples/         offline synthetic quickstart
-docs/             development record and history
+├── warehouse/       source registry, fetchers, data home, entity spine, extract
+├── core/            study spec and runner, metric lineage, keys and rollups, licences, manifests
+├── analyses/        table builders and presets
+├── econometrics.py  estimators: fixed effects, clustered and bootstrap inference, balancing, matching, selection, IV
+├── packs/           carbon_accounting (implemented); lcsa, climate, greenops (planned)
+├── plugins/         adapters for local or proprietary overlays
+├── reporting/       replication report
+└── cli.py           command-line entry points
+tests/               unit tests plus golden regression tests
+examples/            offline synthetic quickstart
+docs/                development record and history
 ```
 
 ## Development
