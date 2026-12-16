@@ -41,7 +41,7 @@ Key decision: [ADR 0001](../../adr/0001-portable-paths-in-provenance.md).
 | 3 | M1 | Path fields and sweep; `core/home.py`; manifest `1.1`; `verify` with `--root`, `--home`, `--panel` and refusals; dot files not recorded; `0.1.0` fixture | AC2, AC3, AC12, AC14, AC17, AC18 | `core/portable.py`, `core/home.py`, `warehouse/home.py`, `core/manifest.py`, `core/study.py`, `cli.py` | `tests/test_verify.py`, hostile manifests | 2 | [x] |
 | 4 | M1 | Provenance and public-deposit manifest portable; `study_inputs` list; leak scan | AC1, AC16 | `warehouse/extract.py`, `reporting/bundle.py` | `tests/test_leak_scan.py` | 3 | [x] |
 | 5 | M1 | `command` and `environment` | AC4 | `core/manifest.py`, `cli.py` | `tests/test_manifest_environment.py` | 3 | [x] |
-| 6 | M2 | `causaterra-verify --rerun`, shared tolerances, refusals | AC5, AC6, AC7, AC13 (re-run), AC15 | `core/rerun.py`, `cli.py`, `tests/test_golden.py` (imports tolerances, values unchanged) | `tests/test_rerun.py` | 3, 5 | [ ] |
+| 6 | M2 | `causaterra-verify --rerun`, shared tolerances, refusals | AC5, AC6, AC7, AC13 (re-run), AC15 | `core/rerun.py`, `cli.py`, `tests/test_golden.py` (imports tolerances, values unchanged) | `tests/test_rerun.py` | 3, 5 | [x] |
 | 7 | M3 | Data package descriptor; `frictionless` in the `dev` extra | AC8, AC9 | `core/datapackage.py`, `warehouse/extract.py`, `pyproject.toml` | Validator tests, CSV and Parquet | 1, 4 | [ ] |
 | 8 | M3 | `UnitError`, `convert_units`, `unit_cols`, output unit column | AC10, AC11 | `core/units.py`, `core/keys.py` | `tests/test_units.py` | - | [ ] |
 | 9 | M3 | README (reproducibility, limits, new refusals), development record entry | all | `README.md`, `docs/DEVELOPMENT_RECORD.md` | Read-through against behaviour | 2 to 8 | [ ] |
