@@ -61,6 +61,7 @@ The history is
   hashes. Not done or not checked at this entry: the planned fresh-session code review and `red-team` of a hostile
   manifest and spec; the whole Frictionless version 2 profile; re-running studies that use adapters or an in-memory
   panel; unit mismatches where no unit is declared. Not released: the package version is still `0.1.0`.
+- **Prospective relicense to Apache License 2.0, 2026-12-17:** relicensed CausaTerra code prospectively from MIT to Apache License 2.0 (`LICENSE`, new `NOTICE`, `pyproject.toml`, `.zenodo.json`, `CITATION.cff`, `README.md`) ahead of the `v0.1.1` release; Zenodo record `10.5281/zenodo.25237749` (`v0.1.0`) was restricted on 2026-12-17 and marked superseded by `v0.1.1` under Apache-2.0. Git history is unchanged (INV2); `v0.1.0` remains historically under MIT. `v0.1.1` is not yet tagged or published at this entry.
 
 ## Live verification log (manual runs against the real services)
 

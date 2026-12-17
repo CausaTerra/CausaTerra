@@ -11,8 +11,8 @@ doi: "10.5281/zenodo.25237748"
 identifiers:
   - type: doi
     value: "10.5281/zenodo.25237749"
-    description: "Version DOI for v0.1.0 (the top-level doi is the concept DOI covering all versions)."
-license: MIT
+    description: "Version DOI for v0.1.0 (MIT, restricted; superseded by v0.1.1 under Apache-2.0). The top-level doi is the concept DOI covering all versions."
+license: Apache-2.0
 repository-code: "https://github.com/CausaTerra/CausaTerra"
 url: "https://github.com/CausaTerra/CausaTerra"
 keywords:

@@ -9,7 +9,7 @@
   <a href="https://doi.org/10.5281/zenodo.25237748"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.25237748.svg"></a>
   <a href="https://github.com/CausaTerra/CausaTerra/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/CausaTerra/CausaTerra/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%20%7C%203.12-blue">
-  <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-green"></a>
+  <a href="LICENSE"><img alt="Licence: Apache-2.0" src="https://img.shields.io/badge/licence-Apache--2.0-blue"></a>
 </p>
 
 <p align="center">
@@ -325,7 +325,7 @@ CI runs the suite on Ubuntu and Windows with Python 3.11 and 3.12 for every push
 
 Author: John Goyena Pardiñas ([ORCID 0009-0004-1092-671X](https://orcid.org/0009-0004-1092-671X)).
 
-Cite the software with the **concept DOI** [10.5281/zenodo.25237748](https://doi.org/10.5281/zenodo.25237748), which always resolves to the latest version. To pin an exact release, use its version DOI (v0.1.0: [10.5281/zenodo.25237749](https://doi.org/10.5281/zenodo.25237749)). Machine-readable metadata is in [CITATION.cff](CITATION.cff).
+Cite the software with the **concept DOI** [10.5281/zenodo.25237748](https://doi.org/10.5281/zenodo.25237748), which always resolves to the latest version. To pin an exact release, use its version DOI from Zenodo. Machine-readable metadata is in [CITATION.cff](CITATION.cff).
 
 ## Contributing
 
@@ -339,4 +339,4 @@ Data providers keep their own licences and attribution requirements; each source
 
 ## Licence
 
-Code: MIT. See [LICENSE](LICENSE). Data keeps the licences of its providers, as described above.
+Code: Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Data keeps the licences of its providers, as described above.

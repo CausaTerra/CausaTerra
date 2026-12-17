@@ -7,9 +7,12 @@ name = "causaterra"
 version = "0.1.1"
 description = "Reusable causal and life-cycle sustainability research framework for carbon accounting, climate, GreenOps and LCSA."
 readme = "README.md"
-license = { text = "MIT" }
+license = { text = "Apache-2.0" }
 authors = [{ name = "John Goyena Pardiñas", email = "pardinasjohnjohn@gmail.com" }]
 requires-python = ">=3.11"
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+]
 
 dependencies = [
     "numpy>=1.26",
